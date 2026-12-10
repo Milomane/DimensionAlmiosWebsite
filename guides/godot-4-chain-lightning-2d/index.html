@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to make a lightning bolt and chain lightning in 2D in Godot 4 | Dimension Almios docs</title><meta name="description" content="A lightning bolt is a straight line cut into short segments, with each inner point pushed sideways by a random amount."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-chain-lightning-2d/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to make a lightning bolt and chain lightning in 2D in Godot 4 | Dimension Almios docs"><meta property="og:description" content="A lightning bolt is a straight line cut into short segments, with each inner point pushed sideways by a random amount."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to make a lightning bolt and chain lightning in 2D in Godot 4</h1>
+<p>A lightning bolt is a straight line cut into short segments, with each inner point pushed sideways by a random amount. Draw it with a Line2D, replace the shape two or three times in a few hundredths of a second so it flickers, then fade it.</p>
+<p>Create a scene with a Line2D as its root (width about 4, a pale blue colour, Joint Mode Round), give it this script and save it as <code>bolt.tscn</code>.</p>
+<pre><code class="language-gdscript">extends Line2D
+
+@export var segment := 24.0   # pixels between two kinks
+@export var jitter := 14.0    # how far a kink leaves the straight line
+@export var flickers := 3     # shapes shown before it fades
+@export var hold := 0.05      # seconds per shape
+
+func strike(from: Vector2, to: Vector2) -&gt; void:
+    for i in flickers:
+        points = _bolt(from, to)
+        await get_tree().create_timer(hold).timeout
+    var tween := create_tween()
+    tween.tween_property(self, &quot;modulate:a&quot;, 0.0, 0.12)
+    tween.tween_callback(queue_free)
+
+func _bolt(from: Vector2, to: Vector2) -&gt; PackedVector2Array:
+    var pts := PackedVector2Array([from])
+    var steps := maxi(int(from.distance_to(to) / segment), 1)
+    var side := (to - from).orthogonal().normalized()
+    for i in range(1, steps):
+        var t := float(i) / steps
+        pts.append(from.lerp(to, t) + side * randf_range(-jitter, jitter))
+    pts.append(to)
+    return pts
+</code></pre>
+<p>The bolt frees itself after the fade, so you create one per strike. Its points are positions in the bolt's own local space, which is its parent's space as long as the bolt itself is not moved, rotated or scaled: add it to a node that sits at the origin of your level, and world positions work as they are.</p>
+<p>Chain lightning is the same bolt from target to target. Start from the caster, look for the nearest enemy in reach, strike it, then search again from that enemy, never hitting the same one twice.</p>
+<pre><code class="language-gdscript">extends Node2D
+
+const BOLT := preload(&quot;res://bolt.tscn&quot;)
+
+func chain_lightning(from: Vector2, enemies: Array[Node2D], max_jumps: int = 4, reach: float = 260.0) -&gt; Array[Node2D]:
+    var left := enemies.duplicate()
+    var hit: Array[Node2D] = []
+    var pos := from
+    for jump in max_jumps:
+        var best: Node2D = null
+        for e in left:
+            var d := pos.distance_to(e.global_position)
+            if d &lt;= reach and (best == null or d &lt; pos.distance_to(best.global_position)):
+                best = e
+        if best == null:
+            break
+        var bolt: Line2D = BOLT.instantiate()
+        add_child(bolt)
+        bolt.strike(pos - global_position, best.global_position - global_position)
+        hit.append(best)
+        left.erase(best)
+        pos = best.global_position
+    return hit
+</code></pre>
+<p>Call it with the enemies of a group. The group call returns an <code>Array[Node]</code>, which cannot be passed directly, so fill a typed array first: <code>var enemies: Array[Node2D] = []</code>, then <code>enemies.assign(get_tree().get_nodes_in_group("enemies"))</code>, then <code>chain_lightning($Staff.global_position, enemies)</code>, and deal damage to the nodes it returns.</p>
+<p>What makes it look like lightning and not like a broken line:</p>
+<ul>
+<li>A thin white core over a wider coloured line. Use two Line2D with the same points, or one Line2D with Texture Mode set to Stretch or Tile and a shader that reads <code>UV.y</code> across its width.</li>
+<li>Additive blending (a CanvasItemMaterial with Blend Mode Add) and a short flash of light on the scene at the moment of the strike.</li>
+<li>Branches: from one or two inner points, a shorter bolt that leaves at a small angle and stops in the air.</li>
+<li>Keep it short. A bolt that stays a third of a second already looks like a rope.</li>
+</ul>
+<h2>With Lightning FX</h2>
+<p>Lightning FX by Dimension Almios draws branching bolts with a white-hot core and a coloured glow, in 2D and 3D. <code>$Lightning2D.strike(from, to)</code> is one bolt, <code>$Lightning2D.chain([...])</code> links a list of points or nodes, and <code>$Lightning2D.chain_nearest($Staff, "enemies", 4, 300.0)</code> finds its own targets, nearest first, and emits <code>hit</code> for each one. It also has continuous arcs between two nodes and a flash that lights the scene.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-lightning-fx">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-lightning-fx/">Full documentation of the pack</a></p><p class="also">Also in the <a href="https://dimensionalmios.itch.io/almios-complete-collection">Almios Complete Collection</a>: all 15 paid Godot 4 packs in one purchase.</p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to make a lightning bolt and chain lightning in 2D in Godot 4", "description": "A lightning bolt is a straight line cut into short segments, with each inner point pushed sideways by a random amount.", "url": "https://dimensionalmios.com/guides/godot-4-chain-lightning-2d/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to make a 2D day and night cycle in Godot 4 | Dimension Almios docs</title><meta name="description" content="The cheapest day and night cycle in a 2D game is one node: a CanvasModulate tints everything drawn on its canvas, and a Gradient gives the tint for each hour."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-day-night-cycle-2d/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to make a 2D day and night cycle in Godot 4 | Dimension Almios docs"><meta property="og:description" content="The cheapest day and night cycle in a 2D game is one node: a CanvasModulate tints everything drawn on its canvas, and a Gradient gives the tint for each hour."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to make a 2D day and night cycle in Godot 4</h1>
+<p>The cheapest day and night cycle in a 2D game is one node: a CanvasModulate tints everything drawn on its canvas, and a Gradient gives the tint for each hour. Lights (PointLight2D) add on top of it, so lamps and windows glow at night with no extra work.</p>
+<p>Add a CanvasModulate to your level and put this script on it.</p>
+<pre><code class="language-gdscript">extends CanvasModulate
+
+signal hour_passed(hour: int)
+
+@export_range(0.0, 24.0) var hour := 12.0
+## 0.1 is a full day every 4 minutes. 0 stops the clock.
+@export var hours_per_second := 0.1
+## The tint over one day: the left end is midnight, the middle is noon.
+@export var colors: Gradient
+
+func _ready() -&gt; void:
+    if colors == null:
+        colors = Gradient.new()
+        colors.offsets = PackedFloat32Array([0.0, 0.2, 0.28, 0.4, 0.6, 0.74, 0.82, 1.0])
+        colors.colors = PackedColorArray([
+            Color(0.16, 0.2, 0.42), Color(0.16, 0.2, 0.42), Color(1.0, 0.72, 0.6), Color.WHITE,
+            Color.WHITE, Color(1.0, 0.68, 0.48), Color(0.16, 0.2, 0.42), Color(0.16, 0.2, 0.42)])
+    color = colors.sample(hour / 24.0)
+
+func _process(delta: float) -&gt; void:
+    var before := int(hour)
+    hour = fposmod(hour + hours_per_second * delta, 24.0)
+    color = colors.sample(hour / 24.0)
+    if int(hour) != before:
+        hour_passed.emit(int(hour))
+</code></pre>
+<pre><code class="language-gdscript">$DayNight.hour = 21.0                       # jump to the evening
+$DayNight.hour_passed.connect(func(h): $Lamps.visible = h &gt;= 19 or h &lt; 6)
+</code></pre>
+<h2>How it works</h2>
+<ul>
+<li>CanvasModulate multiplies the colour of everything on its canvas. White changes nothing; a dark blue turns the level into night without touching a single sprite.</li>
+<li>The Gradient is read at <code>hour / 24</code>: 0 and 1 are both midnight, so the first and last colours must be the same or the sky jumps at midnight.</li>
+<li>Dawn and dusk are short on the gradient (two stops close together) and warm: a tint that goes straight from white to blue reads as "the screen is dimming", an orange stop in between reads as a sunset.</li>
+<li><code>fposmod</code> wraps the hour at 24, and the signal fires once each time the whole hour changes: shops that close, enemies that come out, lamps that switch on.</li>
+</ul>
+<h2>Things that go wrong</h2>
+<ul>
+<li>A CanvasLayer is its own canvas: the HUD on a CanvasLayer is not tinted (good), and neither is a ParallaxBackground, which is a CanvasLayer too. A background made with Parallax2D (Godot 4.3 and newer, the replacement for ParallaxBackground) is a Node2D on the level's canvas and is tinted like the rest. Give the background its own CanvasModulate with the same script, or it stays in full daylight.</li>
+<li>Only one CanvasModulate works per canvas. A second one added by a cave or a weather effect is not blended with the first: only one of the two is applied, and which one is not defined. Multiply the two colours in one script instead.</li>
+<li>A night that is too dark hides the game. Keep the night colour above 0.15 and blue, and let lights do the rest: a PointLight2D adds its light on top of the tint.</li>
+<li>At a high <code>hours_per_second</code> (a fast forward while sleeping) several hours can pass in one frame and the signal fires once. Loop over the hours in between if a shop must not miss its opening.</li>
+<li>Save <code>hour</code> with the game, and a day counter if anything depends on the date.</li>
+</ul>
+<h2>With Day and Night Sky</h2>
+<p>The tint handles the ground; the sky is another job. Day and Night Sky by Dimension Almios is a free shader and a <code>DayNightSky</code> node with the same <code>hour</code> and <code>hours_per_second</code>: a gradient sky through night, dawn, day and dusk, a sun and a moon with a lunar cycle, stars, shooting stars, a Milky Way, an aurora and drifting clouds, in six ready looks. About 0.3 ms of GPU time for a 1920 x 1080 sky. MIT licence, Godot 4.3 and newer.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-free-day-night-sky">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-free-day-night-sky/">Full documentation of the pack</a></p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to make a 2D day and night cycle in Godot 4", "description": "The cheapest day and night cycle in a 2D game is one node: a CanvasModulate tints everything drawn on its canvas, and a Gradient gives the tint for each hour.", "url": "https://dimensionalmios.com/guides/godot-4-day-night-cycle-2d/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

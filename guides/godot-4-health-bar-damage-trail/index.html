@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to make a health bar with a delayed damage trail in Godot 4 | Dimension Almios docs</title><meta name="description" content="When a hit lands, the bar drops at once and a paler bar behind it catches up a moment later."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-health-bar-damage-trail/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to make a health bar with a delayed damage trail in Godot 4 | Dimension Almios docs"><meta property="og:description" content="When a hit lands, the bar drops at once and a paler bar behind it catches up a moment later."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to make a health bar with a delayed damage trail in Godot 4</h1>
+<p>When a hit lands, the bar drops at once and a paler bar behind it catches up a moment later. The gap between the two shows how big the hit was, which a bar that only shrinks never does. It is two ProgressBar nodes and one Tween.</p>
+<p>Make a Control with two ProgressBar children of the same size, one on top of the other: <code>Trail</code> first (drawn behind), <code>Bar</code> second (drawn in front). Turn Show Percentage off on both. In the theme overrides of each bar, give <code>fill</code> a new StyleBoxFlat: an opaque colour on the front bar (the default fill is white at 40 % opacity, so the trail would show through it) and a paler colour on the trail. Then put this script on the parent.</p>
+<pre><code class="language-gdscript">extends Control
+
+@export var max_health := 100.0
+## Seconds the trail waits before it starts to catch up.
+@export var trail_delay := 0.4
+## Seconds the trail takes to catch up.
+@export var trail_time := 0.3
+
+@onready var bar: ProgressBar = $Bar
+@onready var trail: ProgressBar = $Trail
+
+var _tween: Tween
+
+func _ready() -&gt; void:
+    for b: ProgressBar in [bar, trail]:
+        b.min_value = 0.0
+        b.max_value = max_health
+        b.step = 0.0
+        b.value = max_health
+
+func set_health(health: float) -&gt; void:
+    health = clampf(health, 0.0, max_health)
+    if _tween:
+        _tween.kill()
+    if health &gt;= bar.value:
+        # healing: both bars go up together, no trail
+        bar.value = health
+        trail.value = health
+        return
+    bar.value = health
+    _tween = create_tween()
+    _tween.tween_interval(trail_delay)
+    _tween.tween_property(trail, &quot;value&quot;, health, trail_time).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+</code></pre>
+<p>Call <code>set_health(player.health)</code> each time the health changes.</p>
+<h2>How it works</h2>
+<ul>
+<li>The front bar jumps to the new value in the same frame as the hit. The player reads the true health at once; only the trail is late.</li>
+<li>The trail keeps the value it had before the hit. After <code>trail_delay</code> it slides down to the front bar. Several hits in a row restart the wait, so the trail shows the whole combo as one block, then drops once.</li>
+<li>Killing the old tween before starting a new one matters: without it the old tween keeps running during the new wait and pulls the trail down early, so a combo no longer shows as one block. When two tweens animate the same property, Godot lets the last one created win.</li>
+<li><code>step = 0.0</code> lets the bars take any value. With the default step of 0.01 the result is nearly the same here, but with a step of 1 a tween would move in visible notches.</li>
+<li>Healing moves both bars at once. With an opaque fill on the front bar, a trail above it would be hidden behind it anyway.</li>
+</ul>
+<h2>Things that go wrong</h2>
+<ul>
+<li>The trail must be drawn behind the bar: first in the scene tree, or with a lower <code>z_index</code>. In the wrong order the pale bar covers the real one and the health looks higher than it is for half a second.</li>
+<li>The front bar's background is drawn over the trail: the default one is a dark box at 30 % opacity that dims it, and an opaque one from your theme hides it. In the bar's theme overrides, give <code>background</code> an empty StyleBox (StyleBoxEmpty) and keep the background on the trail.</li>
+<li>If the game can pause during a hit, the tween pauses with this node, which is usually right. For a bar that must keep moving in a pause menu, set the parent's Process Mode to Always.</li>
+<li>A bar that also changes <code>max_health</code> (a level up) must set <code>max_value</code> on both bars before the value, or the value is clamped to the old maximum.</li>
+<li>A ProgressBar draws two StyleBoxes and fills in a straight line. Rounded or slanted ends are still possible with a StyleBoxFlat (corner radius, skew), but a round orb, a heart or a fill that turns around a centre needs a TextureProgressBar with its own pictures, or a mask.</li>
+</ul>
+<h2>With Mask 2D</h2>
+<p>Mask 2D by Dimension Almios cuts any node to a shape, and its box shape has a <code>fill</code> setting made for gauges: the bar can be a picture, a gradient or an animated shader, with rounded ends, and the mask shows the part you ask for from the left, right, top or bottom. One line moves it: <code>create_tween().tween_property(gauge, "fill", ratio, 0.25)</code>. Two masks on two copies give the same damage trail on a bar of any look.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-mask-2d">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-mask-2d/">Full documentation of the pack</a></p><p class="also">Also in the <a href="https://dimensionalmios.itch.io/almios-complete-collection">Almios Complete Collection</a>: all 15 paid Godot 4 packs in one purchase.</p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to make a health bar with a delayed damage trail in Godot 4", "description": "When a hit lands, the bar drops at once and a paler bar behind it catches up a moment later.", "url": "https://dimensionalmios.com/guides/godot-4-health-bar-damage-trail/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

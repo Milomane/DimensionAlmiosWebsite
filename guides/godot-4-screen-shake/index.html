@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to add screen shake to a Camera2D in Godot 4 | Dimension Almios docs</title><meta name="description" content="The usual way is a &quot;trauma&quot; value between 0 and 1 on the camera."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-screen-shake/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to add screen shake to a Camera2D in Godot 4 | Dimension Almios docs"><meta property="og:description" content="The usual way is a &quot;trauma&quot; value between 0 and 1 on the camera."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to add screen shake to a Camera2D in Godot 4</h1>
+<p>The usual way is a "trauma" value between 0 and 1 on the camera. A hit adds some trauma, it drains by itself, and each frame the camera is pushed by smooth noise scaled by the trauma squared. Squaring it is what makes a small hit a small tremble and a big one a real jolt.</p>
+<p>Put this script on your Camera2D and call <code>add_trauma(0.3)</code> for a light hit, <code>add_trauma(0.7)</code> for an explosion.</p>
+<pre><code class="language-gdscript">extends Camera2D
+
+@export var max_offset := Vector2(24.0, 18.0)  # pixels at full trauma
+@export var max_roll := 0.05                   # radians at full trauma
+@export var decay := 1.6                       # trauma lost per second
+
+var trauma := 0.0
+var _noise := FastNoiseLite.new()
+var _time := 0.0
+
+func _ready() -&gt; void:
+    _noise.seed = randi()
+    _noise.frequency = 1.0
+    ignore_rotation = false
+
+func add_trauma(amount: float) -&gt; void:
+    trauma = minf(trauma + amount, 1.0)
+
+func _process(delta: float) -&gt; void:
+    if trauma &lt;= 0.0:
+        return
+    trauma = maxf(trauma - decay * delta, 0.0)
+    _time += delta * 25.0
+    var power := trauma * trauma
+    offset = max_offset * power * Vector2(_noise.get_noise_2d(_time, 0.0), _noise.get_noise_2d(0.0, _time))
+    rotation = max_roll * power * _noise.get_noise_2d(_time, 100.0)
+</code></pre>
+<p>Why noise and not <code>randf()</code>: random values jump every frame, which reads as static at 144 fps and as a slow wobble at 30. Noise read along a time axis gives the same motion at any frame rate.</p>
+<p>A few things to check in your own game:</p>
+<ul>
+<li>The script writes <code>offset</code> and <code>rotation</code>. If your camera already uses them (a look-ahead, a tilt), add the shake to your own value instead of replacing it.</li>
+<li>The roll only shows when <code>ignore_rotation</code> is off, which the script does in <code>_ready()</code>. Leave <code>max_roll</code> at 0 if your camera must stay level.</li>
+<li><code>_process</code> stops with the game when the tree is paused, so the shake freezes with it. During a hitstop made with <code>Engine.time_scale</code> it slows down too, which usually looks right.</li>
+<li>Give players a slider. Multiply <code>max_offset</code> and <code>max_roll</code> by a setting that can go to 0: screen shake makes some people sick.</li>
+</ul>
+<p>A shake in every direction suits explosions. A sword hit reads better when the camera moves along the blow, and a gunshot is one kick back, not a shake at all.</p>
+<h2>With the free Screen Shake node</h2>
+<p>Screen Shake by Dimension Almios is a free node you add as a child of a Camera2D or Camera3D. <code>shake(0.3)</code> is the shake above; it also has <code>shake_along(0.6, hit_direction)</code> for a blow, <code>kick(Vector2.DOWN, 0.7)</code> for a recoil that springs back, <code>zoom_punch(0.6)</code>, <code>rumble(0.4, 2.0)</code>, ready-made presets, and one <code>intensity</code> value for your options menu. MIT licence, <a href="https://github.com/dimensionalmios/godot-screen-shake">source on GitHub</a>.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-free-screen-shake">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-free-screen-shake/">Full documentation of the pack</a></p>
+<p>The Game Feel Kit plays the shake together with hitstop, flash, sparks and damage numbers in one call.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-game-feel-kit">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-game-feel-kit/">Full documentation of the pack</a></p><p class="also">Also in the <a href="https://dimensionalmios.itch.io/almios-complete-collection">Almios Complete Collection</a>: all 15 paid Godot 4 packs in one purchase.</p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to add screen shake to a Camera2D in Godot 4", "description": "The usual way is a \"trauma\" value between 0 and 1 on the camera.", "url": "https://dimensionalmios.com/guides/godot-4-screen-shake/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

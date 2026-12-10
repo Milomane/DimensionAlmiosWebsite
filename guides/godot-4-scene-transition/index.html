@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to make a 2D screen transition between scenes in Godot 4 | Dimension Almios docs</title><meta name="description" content="Put a full-screen black ColorRect on a high CanvasLayer inside an autoload, fade it in, change the scene, wait two frames, then fade it out."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-scene-transition/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to make a 2D screen transition between scenes in Godot 4 | Dimension Almios docs"><meta property="og:description" content="Put a full-screen black ColorRect on a high CanvasLayer inside an autoload, fade it in, change the scene, wait two frames, then fade it out."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to make a 2D screen transition between scenes in Godot 4</h1>
+<p>Put a full-screen black <code>ColorRect</code> on a high <code>CanvasLayer</code> inside an autoload, fade it in, change the scene, wait two frames, then fade it out. The autoload survives the scene change, which is what makes the second half run.</p>
+<p>Register this script in Project Settings, Globals, Autoload, with the name <code>Transition</code>. Then call <code>Transition.change_scene("res://level2.tscn")</code> from anywhere.</p>
+<pre><code class="language-gdscript">extends CanvasLayer
+
+var _rect := ColorRect.new()
+
+func _ready() -&gt; void:
+    layer = 100
+    process_mode = Node.PROCESS_MODE_ALWAYS
+    _rect.color = Color.BLACK
+    _rect.modulate.a = 0.0
+    _rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+    add_child(_rect)
+
+func change_scene(path: String, duration: float = 0.4) -&gt; void:
+    _rect.mouse_filter = Control.MOUSE_FILTER_STOP
+    var tween := create_tween()
+    tween.tween_property(_rect, &quot;modulate:a&quot;, 1.0, duration)
+    await tween.finished
+    get_tree().change_scene_to_file(path)
+    # the swap happens at the end of the frame: let the new scene draw once
+    await get_tree().process_frame
+    await get_tree().process_frame
+    tween = create_tween()
+    tween.tween_property(_rect, &quot;modulate:a&quot;, 0.0, duration)
+    await tween.finished
+    _rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+</code></pre>
+<p>Why it is built this way:</p>
+<ul>
+<li><code>change_scene_to_file()</code> removes the current scene from the tree at once and frees it at the end of the frame. In that scene <code>get_tree()</code> returns null right after the call, and anything after an <code>await</code> never runs, so the fade-out must live in the autoload.</li>
+<li><code>mouse_filter</code> is set to stop while the curtain is closing, so mouse clicks do not reach the buttons under it. Keyboard and gamepad presses, <code>_input()</code> and <code>Input.is_action_pressed()</code> still get through. It goes back to ignore at the end, or every button under it stays dead.</li>
+<li><code>duration</code> is the time of each half. 0.4 gives about 0.8 seconds in all.</li>
+<li>A second call while one is running will stack two tweens. Add a <code>_busy</code> flag if a trigger can fire twice.</li>
+</ul>
+<p>To go beyond a fade, give the <code>ColorRect</code> a <code>ShaderMaterial</code> and tween a <code>progress</code> uniform from 0 to 1 instead of the alpha. An iris, a wipe or a dissolve is only a different shader on the same rect.</p>
+<h2>With Scene Transition FX</h2>
+<p>Scene Transition FX by Dimension Almios is that system already built: twelve curtain shaders (fade, wipe, circle iris, dissolve, radial wipe, bars, diamonds, mosaic, shaped iris, spiral, doors, ink) and three that use the game's own picture (crossfade, pixelate, push). After adding one autoload, a change is one line:</p>
+<p><code>Transition.change_scene("res://levels/level2.tscn", "circle_wipe", 0.5)</code></p>
+<p>It handles repeated calls, pause and clicks while covered. Tested on Godot 4.3 and 4.7.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-transition-fx">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-transition-fx/">Full documentation of the pack</a></p><p class="also">Also in the <a href="https://dimensionalmios.itch.io/almios-complete-collection">Almios Complete Collection</a>: all 15 paid Godot 4 packs in one purchase.</p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to make a 2D screen transition between scenes in Godot 4", "description": "Put a full-screen black ColorRect on a high CanvasLayer inside an autoload, fade it in, change the scene, wait two frames, then fade it out.", "url": "https://dimensionalmios.com/guides/godot-4-scene-transition/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

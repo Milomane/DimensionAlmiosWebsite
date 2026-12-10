@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to make a typewriter text effect in Godot 4 | Dimension Almios docs</title><meta name="description" content="Do not add letters to the string one by one. Set the whole text at once, then reveal it with visible_characters."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-typewriter-text/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to make a typewriter text effect in Godot 4 | Dimension Almios docs"><meta property="og:description" content="Do not add letters to the string one by one. Set the whole text at once, then reveal it with visible_characters."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to make a typewriter text effect in Godot 4</h1>
+<p>Do not add letters to the string one by one. Set the whole text at once, then reveal it with <code>visible_characters</code>. With one setting, <code>visible_characters_behavior</code>, the label lays out the full text from the start, so a long word no longer jumps to the next line while it is being typed, and BBCode tags are never cut in half.</p>
+<p>Put this script on a RichTextLabel and call <code>show_text("Welcome to Almios.")</code>.</p>
+<pre><code class="language-gdscript">extends RichTextLabel
+
+signal typing_finished
+
+@export var characters_per_second := 40.0
+
+var _tween: Tween
+
+func _ready() -&gt; void:
+    # hidden letters keep their place, so a long word does not jump while it is typed
+    visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
+
+func show_text(new_text: String) -&gt; void:
+    if _tween:
+        _tween.kill()
+    text = new_text
+    visible_characters = 0
+    var count := get_total_character_count()
+    _tween = create_tween()
+    _tween.tween_property(self, &quot;visible_characters&quot;, count, count / characters_per_second)
+    _tween.tween_callback(typing_finished.emit)
+
+func skip() -&gt; void:
+    if _tween and _tween.is_running():
+        _tween.kill()
+        visible_characters = -1
+        typing_finished.emit()
+
+func is_typing() -&gt; bool:
+    return _tween != null and _tween.is_running()
+</code></pre>
+<p>The line in <code>_ready</code> matters: with the default value (Characters Before Shaping) the hidden text is left out of the line breaking, exactly as if you added the letters one by one, and the word still jumps. With <code>bbcode_enabled</code> turned on (it is off by default), <code>get_total_character_count()</code> counts the letters without the BBCode tags, so <code>[b]bold[/b]</code> types four letters. Setting <code>visible_characters</code> to -1 shows everything.</p>
+<p>In your dialogue box, one button does both jobs: while <code>is_typing()</code> is true a press calls <code>skip()</code>, otherwise it shows the next line.</p>
+<p>What this simple version does not do:</p>
+<ul>
+<li>A real voice has a rhythm. A short wait after a full stop and a shorter one after a comma change the feeling more than any other detail, and that needs a loop over the characters, not one tween.</li>
+<li>Letters appear at once. Fading or sliding each letter in takes a custom RichTextEffect that knows when each letter was revealed.</li>
+<li>A sound per letter: play it from the loop, on every second or third letter, with a small random pitch.</li>
+</ul>
+<h2>With Typewriter Lite (free) and Text FX</h2>
+<p>Typewriter Lite by Dimension Almios is a free <code>TypewriterLabel</code> node (a RichTextLabel, MIT licence): <code>show_text()</code> types with a short breath after sentences and commas, each letter rises and fades in, and <code>[pause=0.5]</code> and <code>[speed=2]</code> can be written in the text itself.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-free-typewriter">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-free-typewriter/">Full documentation of the pack</a></p>
+<p>Text FX is the full version: 12 entrances for the letters, 22 text effects written as BBCode tags, events in the text and a voice blip per letter, on a normal RichTextLabel.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-text-fx">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-text-fx/">Full documentation of the pack</a></p><p class="also">Also in the <a href="https://dimensionalmios.itch.io/almios-complete-collection">Almios Complete Collection</a>: all 15 paid Godot 4 packs in one purchase.</p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to make a typewriter text effect in Godot 4", "description": "Do not add letters to the string one by one. Set the whole text at once, then reveal it with visible_characters.", "url": "https://dimensionalmios.com/guides/godot-4-typewriter-text/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

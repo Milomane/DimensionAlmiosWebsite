@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to play a sprite sheet flipbook effect in Godot 4 | Dimension Almios docs</title><meta name="description" content="Use a Sprite2D with hframes and vframes set to the grid of the sheet, and step its frame property over time."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-sprite-sheet-flipbook/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to play a sprite sheet flipbook effect in Godot 4 | Dimension Almios docs"><meta property="og:description" content="Use a Sprite2D with hframes and vframes set to the grid of the sheet, and step its frame property over time."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to play a sprite sheet flipbook effect in Godot 4</h1>
+<p>Use a <code>Sprite2D</code> with <code>hframes</code> and <code>vframes</code> set to the grid of the sheet, and step its <code>frame</code> property over time. A 6 x 6 sheet has 36 frames, read row by row from the top left, and 24 frames a second is a good speed for effects.</p>
+<p>Attach this script to a <code>Sprite2D</code>, assign the sheet as its texture, and it plays by itself. Set <code>loop</code> off for an explosion or a hit spark, and the sprite frees itself at the end.</p>
+<pre><code class="language-gdscript">extends Sprite2D
+
+@export var columns := 6
+@export var rows := 6
+@export var fps := 24.0
+@export var loop := true
+
+var _time := 0.0
+
+func _ready() -&gt; void:
+    hframes = columns
+    vframes = rows
+    frame = 0
+
+func _process(delta: float) -&gt; void:
+    _time += delta * fps
+    var total := columns * rows
+    if _time &gt;= total:
+        if loop:
+            _time = fmod(_time, float(total))
+        else:
+            queue_free()
+            return
+    frame = int(_time)
+</code></pre>
+<p>Notes from using this in practice:</p>
+<ul>
+<li>Blend with normal alpha. Additive blending burns a drawn outline away and turns the effect white.</li>
+<li>Sheets with straight alpha (not premultiplied) look right with the default canvas blend. If you see dark fringes, check how your sheet was exported.</li>
+<li>Pixel art sheets want <code>texture_filter</code> set to Nearest. Smooth effects look better with the default Linear.</li>
+<li>For a one shot played at a hit point, instance the scene, add it to the level, then set <code>global_position</code>, and let it free itself, as above.</li>
+<li>An <code>AnimatedSprite2D</code> also works: cut the sheet into a 6 x 6 grid in a <code>SpriteFrames</code> resource. The <code>Sprite2D</code> version above needs no resource and keeps the sheet as one texture.</li>
+<li>Because <code>frame</code> is an integer, the effect steps in whole frames. If your game runs below 24 fps, frames are skipped, not slowed down, so the timing of the effect stays right.</li>
+</ul>
+<h2>With Cartoon VFX Flipbooks</h2>
+<p>Cartoon VFX Flipbooks by Dimension Almios is 30 hand-coded effects, 16 loops and 14 one shots, as 36 frame sheets in a 6 x 6 grid, 256 px a frame (512 px sheets are included for close-ups). Fire, ice, magic and toxic colours come for 23 of them, and every effect has a greyscale sheet that you can colour with a gradient shader that is in the pack. 258 sheets in all.</p>
+<p>The <code>godot/flipbook_sprite.gd</code> script plays a sheet, and a gallery scene shows every effect. The same sheets also come as transparent WebM, RPG Maker animations and Blender assets, and work in Unity and Unreal with a 6 x 6 grid. Godot 4.3 and newer.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-vfx-flipbooks">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-vfx-flipbooks/">Full documentation of the pack</a></p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to play a sprite sheet flipbook effect in Godot 4", "description": "Use a Sprite2D with hframes and vframes set to the grid of the sheet, and step its frame property over time.", "url": "https://dimensionalmios.com/guides/godot-4-sprite-sheet-flipbook/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

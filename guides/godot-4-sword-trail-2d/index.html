@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to make a sword or projectile trail in 2D in Godot 4 | Dimension Almios docs</title><meta name="description" content="A trail is a list of the last positions of a point, drawn as a ribbon that gets thinner and fades toward its old end."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-sword-trail-2d/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to make a sword or projectile trail in 2D in Godot 4 | Dimension Almios docs"><meta property="og:description" content="A trail is a list of the last positions of a point, drawn as a ribbon that gets thinner and fades toward its old end."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to make a sword or projectile trail in 2D in Godot 4</h1>
+<p>A trail is a list of the last positions of a point, drawn as a ribbon that gets thinner and fades toward its old end. In Godot 4 a Line2D does the drawing: you add the newest position each frame and remove the points that are too old.</p>
+<p>Add a Line2D to your scene with this script, and set <code>target</code> to the node to follow (a Marker2D at the tip of the blade, or the projectile itself).</p>
+<pre><code class="language-gdscript">extends Line2D
+
+@export var target: Node2D        # the point to follow
+@export var lifetime := 0.18      # seconds a point stays
+@export var min_distance := 4.0   # pixels between two points
+
+var _ages := PackedFloat32Array()
+var _last := Vector2.INF
+
+func _ready() -&gt; void:
+    # the points are world positions, so the line must not move with its parent
+    top_level = true
+    transform = Transform2D.IDENTITY
+    clear_points()
+
+func _process(delta: float) -&gt; void:
+    for i in _ages.size():
+        _ages[i] += delta
+    # the oldest point is the first one
+    while _ages.size() &gt; 0 and _ages[0] &gt; lifetime:
+        _ages.remove_at(0)
+        remove_point(0)
+    if target == null:
+        return
+    # a new point only when the target has moved: a trail at rest empties itself
+    var p := target.global_position
+    if p.distance_to(_last) &gt;= min_distance:
+        add_point(p)
+        _ages.append(0.0)
+        _last = p
+</code></pre>
+<p>Then shape it in the Inspector of the Line2D:</p>
+<ul>
+<li><strong>Width Curve</strong>: from 0 on the left to 1 on the right. The left end of the curve is the oldest point, so the tail gets thin.</li>
+<li><strong>Gradient</strong>: transparent on the left, your colour on the right.</li>
+<li><strong>Joint Mode</strong>: Round, so tight turns are rounded (the default Sharp mode makes them pointed, then cut flat when the turn is too tight). <strong>Begin Cap Mode</strong> and <strong>End Cap Mode</strong>: Round, for round ends.</li>
+<li>A CanvasItemMaterial with Blend Mode Add makes it glow over a dark scene.</li>
+</ul>
+<p>What this simple version does not do:</p>
+<ul>
+<li>A fast swing moves the tip a long way between two frames, so the trail becomes a few straight segments. You have to add points in between along a curve.</li>
+<li>It follows one point. A real sword trail is the surface swept between the hilt and the tip, which needs a mesh built from two points per sample, not a Line2D.</li>
+<li>Points are removed whole, so the tail shortens in small steps. Fading by age needs a gradient updated from the ages.</li>
+</ul>
+<h2>With Trails FX</h2>
+<p>Trails FX by Dimension Almios has a <code>TrailFX2D</code> node for this: LINE mode for projectiles and dashes, BLADE mode that sweeps the blade between hilt and tip. Fast swings stay round, the trail ages on game time at any frame rate, and it comes with presets such as <code>sword_slash</code>, <code>comet</code>, <code>fire_dash</code> and <code>magic_missile</code>. The pack also has afterimages of any sprite and one-shot slash arcs. Tested on Godot 4.3 and 4.7.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-trails-fx">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-trails-fx/">Full documentation of the pack</a></p><p class="also">Also in the <a href="https://dimensionalmios.itch.io/almios-complete-collection">Almios Complete Collection</a>: all 15 paid Godot 4 packs in one purchase.</p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to make a sword or projectile trail in 2D in Godot 4", "description": "A trail is a list of the last positions of a point, drawn as a ribbon that gets thinner and fades toward its old end.", "url": "https://dimensionalmios.com/guides/godot-4-sword-trail-2d/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

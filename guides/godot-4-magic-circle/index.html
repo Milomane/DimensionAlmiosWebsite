@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to draw a magic circle under a character in Godot 4 | Dimension Almios docs</title><meta name="description" content="Make a Node2D that draws rings and a pentagram with _draw(), add it as a child of your character, and turn on show_behind_parent so it sits under the sprite."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-magic-circle/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to draw a magic circle under a character in Godot 4 | Dimension Almios docs"><meta property="og:description" content="Make a Node2D that draws rings and a pentagram with _draw(), add it as a child of your character, and turn on show_behind_parent so it sits under the sprite."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to draw a magic circle under a character in Godot 4</h1>
+<p>Make a <code>Node2D</code> that draws rings and a pentagram with <code>_draw()</code>, add it as a child of your character, and turn on <code>show_behind_parent</code> so it sits under the sprite. Squash it vertically to make it look like it lies on the ground.</p>
+<p>Save this as <code>magic_circle.gd</code> and attach it to a <code>Node2D</code> child of the character.</p>
+<pre><code class="language-gdscript">extends Node2D
+
+@export var radius := 90.0
+@export var color := Color(0.6, 0.4, 1.0)
+@export var spin := 0.4   # turns per second
+
+func _ready() -&gt; void:
+    show_behind_parent = true   # draw under the parent sprite
+    scale.y = 0.4               # seen from above at an angle
+
+var _angle := 0.0
+
+func _process(delta: float) -&gt; void:
+    _angle += TAU * spin * delta
+    queue_redraw()
+
+func _draw() -&gt; void:
+    draw_set_transform(Vector2.ZERO, _angle)
+    draw_arc(Vector2.ZERO, radius, 0.0, TAU, 64, color, 3.0, true)
+    draw_arc(Vector2.ZERO, radius * 0.82, 0.0, TAU, 64, color, 1.5, true)
+    var points := PackedVector2Array()
+    for i in 5:
+        var a := TAU * i / 5.0 - PI / 2.0
+        points.append(Vector2.from_angle(a) * radius * 0.82)
+    # a pentagram joins every second corner
+    for i in 5:
+        draw_line(points[i], points[(i + 2) % 5], color, 2.0, true)
+</code></pre>
+<p>Notes:</p>
+<ul>
+<li>The spin is done inside <code>_draw()</code> with <code>draw_set_transform()</code>, not by rotating the node. Rotating a node that is squashed with <code>scale.y</code> would make the ellipse wobble instead of turning flat on the ground.</li>
+<li>To summon it, tween <code>modulate:a</code> from 0 to 1 and <code>scale</code> from zero to <code>Vector2(1, 0.4)</code>.</li>
+<li>In a night scene with a <code>CanvasModulate</code>, the circle is darkened like everything else.</li>
+<li>This redraws every frame, which is fine for one circle. For many, a shader is cheaper.</li>
+</ul>
+<p>Runes, text around the ring and glow take more drawing code, and glow is easier in a shader.</p>
+<h2>With Magic Circle FX</h2>
+<p>Magic Circle FX by Dimension Almios has 15 ready presets built on one shader, plus a <code>MagicCircle</code> node. Add one under a mage in four lines:</p>
+<p><code>var circle := MagicCircle.new()</code>, set <code>circle.preset = "summon"</code> and a <code>size</code>, add it as a child, call <code>circle.summon()</code>. Turn on <code>show_behind_parent</code> for a circle on the ground. <code>MagicSigil</code> stacks your own layers or generates a seal from a seed, and <code>MagicCircle3D</code> projects one onto slopes and steps. Tested on Godot 4.3 and 4.7.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-magic-circles">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-magic-circles/">Full documentation of the pack</a></p><p class="also">Also in the <a href="https://dimensionalmios.itch.io/almios-complete-collection">Almios Complete Collection</a>: all 15 paid Godot 4 packs in one purchase.</p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to draw a magic circle under a character in Godot 4", "description": "Make a Node2D that draws rings and a pentagram with _draw(), add it as a child of your character, and turn on show_behind_parent so it sits under the sprite.", "url": "https://dimensionalmios.com/guides/godot-4-magic-circle/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

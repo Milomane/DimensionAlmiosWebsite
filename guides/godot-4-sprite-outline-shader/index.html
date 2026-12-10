@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to add an outline to a sprite in Godot 4 | Dimension Almios docs</title><meta name="description" content="A selected unit, an item the player can pick up, an enemy under the cursor: an outline says &quot;this one&quot; without changing the art."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-sprite-outline-shader/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to add an outline to a sprite in Godot 4 | Dimension Almios docs"><meta property="og:description" content="A selected unit, an item the player can pick up, an enemy under the cursor: an outline says &quot;this one&quot; without changing the art."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to add an outline to a sprite in Godot 4</h1>
+<p>A selected unit, an item the player can pick up, an enemy under the cursor: an outline says "this one" without changing the art. Sprite2D has no outline setting, so it takes a small shader that looks at the pixels around each pixel.</p>
+<p>Create a ShaderMaterial on your Sprite2D with this shader:</p>
+<pre><code class="language-glsl">shader_type canvas_item;
+
+uniform vec4 outline_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform float width : hint_range(0.0, 8.0) = 1.0;
+
+varying float fade;
+
+void vertex() {
+    fade = COLOR.a;
+}
+
+void fragment() {
+    vec2 px = TEXTURE_PIXEL_SIZE * width;
+    float around = texture(TEXTURE, UV + vec2(px.x, 0.0)).a;
+    around = max(around, texture(TEXTURE, UV - vec2(px.x, 0.0)).a);
+    around = max(around, texture(TEXTURE, UV + vec2(0.0, px.y)).a);
+    around = max(around, texture(TEXTURE, UV - vec2(0.0, px.y)).a);
+    around = max(around, texture(TEXTURE, UV + px).a);
+    around = max(around, texture(TEXTURE, UV - px).a);
+    around = max(around, texture(TEXTURE, UV + vec2(px.x, -px.y)).a);
+    around = max(around, texture(TEXTURE, UV + vec2(-px.x, px.y)).a);
+    float inside = texture(TEXTURE, UV).a;
+    float line = outline_color.a * around * (1.0 - inside) * fade * step(0.001, width);
+    float alpha = COLOR.a + line;
+    COLOR = vec4((COLOR.rgb * COLOR.a + outline_color.rgb * line) / max(alpha, 0.0001), alpha);
+}
+</code></pre>
+<p>Then turn the outline on and off from a script on the sprite:</p>
+<pre><code class="language-gdscript">(material as ShaderMaterial).set_shader_parameter(&quot;width&quot;, 2.0)   # on
+(material as ShaderMaterial).set_shader_parameter(&quot;width&quot;, 0.0)   # off
+</code></pre>
+<h2>How it works</h2>
+<ul>
+<li>The shader reads the alpha of the texture at eight points around the pixel: <code>width</code> texture pixels to the left, right, top and bottom, and the four corners of that square. If any of them is opaque, the pixel is next to the shape.</li>
+<li><code>COLOR</code> already holds the sprite's own pixel, multiplied by the node's <code>modulate</code> and <code>self_modulate</code>. The line is added only where the texture itself is not fully opaque, so opaque art keeps its colours, and on a soft edge the art is drawn over the line with no background showing between them.</li>
+<li>With <code>width</code> at 0 the line is switched off and the sprite is drawn exactly as without the shader.</li>
+<li><code>modulate</code> tints the shape and leaves the line in its own colour. Its alpha fades both together: the vertex function passes it to the fragment function in <code>fade</code>.</li>
+</ul>
+<h2>Things that go wrong</h2>
+<ul>
+<li>The outline is drawn inside the sprite's rectangle. A shape that touches the edge of its texture gets no outline on that side: leave at least <code>width</code> transparent pixels around the art.</li>
+<li>On a sprite sheet (<code>hframes</code> and <code>vframes</code>, a region, an AtlasTexture) the eight points can land in the next frame, and a stray line appears on the edge of the current one. Each frame needs the same transparent margin inside its own cell.</li>
+<li><code>width</code> is counted in pixels of the texture, not of the screen. A sprite scaled by 2 gets a line twice as thick; divide <code>width</code> by the scale if the line must keep the same thickness on screen.</li>
+<li>The eight points sit <code>width</code> pixels away, with nothing read in between. On a part of the shape thinner than <code>width</code> (a blade 2 pixels thick with a <code>width</code> of 4), a gap opens between the shape and its line. Keep <code>width</code> at or under the thinnest part of the art, or read a second ring of points at half the distance.</li>
+<li>The line is as strong as the pixels it finds. Beyond a soft edge its outer side is soft too, and art that is half-transparent all over (glass, a ghost) gets a line at half strength with some of the line colour inside the shape. This shader is made for opaque shapes.</li>
+<li>Sprites that share one ShaderMaterial share its <code>width</code>: selecting one unit would outline them all. Turn on <strong>Local to Scene</strong> on the material in the unit's scene, or call <code>material = material.duplicate()</code> in <code>_ready()</code>.</li>
+</ul>
+<h2>With 2D FX Essentials (free)</h2>
+<p>2D FX Essentials by Dimension Almios is a free pack of sprite shaders. Its <code>outline.gdshader</code> draws a smooth, anti-aliased border with a <code>softness</code> setting, and the pack also has dissolve, hit flash, shine, grayscale, tint, pixelate, wind and silhouette.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-2d-fx-essentials">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-2d-fx-essentials/">Full documentation of the pack</a></p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to add an outline to a sprite in Godot 4", "description": "A selected unit, an item the player can pick up, an enemy under the cursor: an outline says \"this one\" without changing the art.", "url": "https://dimensionalmios.com/guides/godot-4-sprite-outline-shader/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

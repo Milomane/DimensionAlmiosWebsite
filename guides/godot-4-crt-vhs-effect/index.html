@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to make a CRT or VHS screen effect in Godot 4 | Dimension Almios docs</title><meta name="description" content="Put a full-screen ColorRect on a top CanvasLayer and give it a canvas_item shader that reads hint_screen_texture."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-crt-vhs-effect/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to make a CRT or VHS screen effect in Godot 4 | Dimension Almios docs"><meta property="og:description" content="Put a full-screen ColorRect on a top CanvasLayer and give it a canvas_item shader that reads hint_screen_texture."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to make a CRT or VHS screen effect in Godot 4</h1>
+<p>Put a full-screen <code>ColorRect</code> on a top <code>CanvasLayer</code> and give it a <code>canvas_item</code> shader that reads <code>hint_screen_texture</code>. The shader bends the picture, splits the colour channels slightly and darkens every other line.</p>
+<p>The script below builds the rect and the shader from code, so you can paste it on a <code>CanvasLayer</code> node in your main scene without making any resource files.</p>
+<pre><code class="language-gdscript">extends CanvasLayer
+
+const CRT_SHADER := &quot;&quot;&quot;
+shader_type canvas_item;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
+uniform float curvature = 0.1;
+uniform float scanline = 0.3;
+uniform float aberration = 0.002;
+uniform float lines = 360.0;
+
+void fragment() {
+    vec2 p = SCREEN_UV * 2.0 - 1.0;
+    p *= 1.0 + dot(p, p) * curvature;
+    vec2 uv = p * 0.5 + 0.5;
+    float r = texture(screen_tex, uv + vec2(aberration, 0.0)).r;
+    float g = texture(screen_tex, uv).g;
+    float b = texture(screen_tex, uv - vec2(aberration, 0.0)).b;
+    vec3 col = vec3(r, g, b);
+    col *= 1.0 - scanline * (0.5 + 0.5 * sin(uv.y * lines * 6.28318));
+    vec2 inside = step(abs(p), vec2(1.0));
+    COLOR = vec4(col * inside.x * inside.y, 1.0);
+}
+&quot;&quot;&quot;
+
+func _ready() -&gt; void:
+    layer = 100
+    var shader := Shader.new()
+    shader.code = CRT_SHADER
+    var rect := ColorRect.new()
+    rect.material = ShaderMaterial.new()
+    (rect.material as ShaderMaterial).shader = shader
+    rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+    add_child(rect)
+</code></pre>
+<p>What each part does:</p>
+<ul>
+<li><code>curvature</code> pushes the sampling point outward toward the corners, which bends the picture like glass. Outside the bent edge the shader paints black.</li>
+<li><code>aberration</code> reads red and blue from slightly shifted positions. 0.002 is about 2 pixels on a 1000 pixel wide screen.</li>
+<li><code>lines</code> is the number of dark and light line pairs over the screen height. Match it to your game's pixel rows for pixel art.</li>
+<li><code>mouse_filter</code> set to ignore keeps your buttons clickable.</li>
+</ul>
+<p>For a VHS look, keep the same structure and add a horizontal offset to <code>uv.x</code> that changes per line and with <code>TIME</code>, a slow band that rolls down the screen, and some noise. It is the same layer, only a different shader.</p>
+<p>On a very bent screen the cursor and what it points at drift apart near the edges, because only the picture is bent. Keep the curvature low if your game is mouse driven.</p>
+<h2>With Retro Display FX</h2>
+<p>Retro Display FX by Dimension Almios has ten full-screen effects: CRT, Game Boy, VHS, dither, glitch, LCD, composite, arcade, palette and terminal. Add a <code>RetroScreen</code> node to your main scene and pick the <code>effect</code> in the Inspector, or from code:</p>
+<p><code>var retro := RetroScreen.new()</code>, then <code>retro.effect = RetroScreen.Effect.CRT</code>, <code>add_child(retro)</code>.</p>
+<p>Settings such as <code>curvature</code>, <code>scanline</code> and <code>aberration</code> are in the Inspector. CRT costs about 0.04 ms per frame at 1280x720 (RTX 4070 Ti). Tested on Godot 4.3 and 4.7.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-retro-display-fx">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-retro-display-fx/">Full documentation of the pack</a></p><p class="also">Also in the <a href="https://dimensionalmios.itch.io/almios-complete-collection">Almios Complete Collection</a>: all 15 paid Godot 4 packs in one purchase.</p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to make a CRT or VHS screen effect in Godot 4", "description": "Put a full-screen ColorRect on a top CanvasLayer and give it a canvas_item shader that reads hint_screen_texture.", "url": "https://dimensionalmios.com/guides/godot-4-crt-vhs-effect/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

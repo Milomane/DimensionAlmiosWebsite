@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to show floating damage numbers in Godot 4 | Dimension Almios docs</title><meta name="description" content="A damage number is a Label created at the point of the hit, which pops, rises and fades, then frees itself."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-damage-numbers/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to show floating damage numbers in Godot 4 | Dimension Almios docs"><meta property="og:description" content="A damage number is a Label created at the point of the hit, which pops, rises and fades, then frees itself."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to show floating damage numbers in Godot 4</h1>
+<p>A damage number is a Label created at the point of the hit, which pops, rises and fades, then frees itself. One small node can do it for the whole level with a Tween per number.</p>
+<p>Add a Node2D named <code>DamageNumbers</code> to your level with this script, and call <code>$DamageNumbers.popup(42, enemy.global_position)</code> when a hit lands.</p>
+<pre><code class="language-gdscript">extends Node2D
+
+@export var font_size := 28
+@export var rise := 48.0       # pixels
+@export var duration := 0.7    # seconds
+
+func popup(value: Variant, at: Vector2, color: Color = Color.WHITE) -&gt; void:
+    var label := Label.new()
+    label.text = str(value)
+    label.add_theme_font_size_override(&quot;font_size&quot;, font_size)
+    label.add_theme_color_override(&quot;font_color&quot;, color)
+    label.add_theme_color_override(&quot;font_outline_color&quot;, Color.BLACK)
+    label.add_theme_constant_override(&quot;outline_size&quot;, 6)
+    label.z_index = 100
+    add_child(label)
+    # centred on the point, with a small spread so two numbers do not hide each other
+    var half := label.get_minimum_size() * 0.5
+    label.pivot_offset = half
+    label.position = to_local(at) - half + Vector2(randf_range(-12.0, 12.0), 0.0)
+    label.scale = Vector2.ONE * 1.6
+    var tween := create_tween().set_parallel()
+    tween.tween_property(label, &quot;scale&quot;, Vector2.ONE, 0.12).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+    tween.tween_property(label, &quot;position:y&quot;, label.position.y - rise, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+    tween.tween_property(label, &quot;modulate:a&quot;, 0.0, duration * 0.4).set_delay(duration * 0.6)
+    tween.chain().tween_callback(label.queue_free)
+</code></pre>
+<p><code>value</code> can be a number or a text, so <code>popup("MISS", pos, Color.GRAY)</code> works too. A critical hit is the same call with a warmer colour and a bigger <code>font_size</code>.</p>
+<p>A few things to check in your own game:</p>
+<ul>
+<li>The numbers live in the world, so they scroll with the camera. For a number that must stay on a health bar of the HUD, put a second <code>DamageNumbers</code> node inside the CanvasLayer of the HUD.</li>
+<li>The outline keeps the number readable over any background. Without it, white text disappears on snow and on explosions.</li>
+<li>With a pixel font, skip the scale pop (it blurs the letters between two sizes) and keep <code>font_size</code> a multiple of the font's base size.</li>
+<li>A machine gun that makes thirty numbers a second needs merging: add the new damage to the number that is still on the enemy instead of creating another one.</li>
+</ul>
+<h2>With Game Feel Kit</h2>
+<p>The Game Feel Kit by Dimension Almios has <code>Juice.number(42, global_position)</code> for a floating number or any text, and <code>Juice.hit(enemy, direction, "critical", {"number": 128})</code> plays the number together with hitstop, camera shake, flash, sparks and squash in one call. Tested on Godot 4.3 and 4.7, 2D and 3D.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-game-feel-kit">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-game-feel-kit/">Full documentation of the pack</a></p><p class="also">Also in the <a href="https://dimensionalmios.itch.io/almios-complete-collection">Almios Complete Collection</a>: all 15 paid Godot 4 packs in one purchase.</p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to show floating damage numbers in Godot 4", "description": "A damage number is a Label created at the point of the hit, which pops, rises and fades, then frees itself.", "url": "https://dimensionalmios.com/guides/godot-4-damage-numbers/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

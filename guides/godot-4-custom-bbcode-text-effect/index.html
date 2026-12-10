@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to write a custom BBCode text effect in Godot 4 | Dimension Almios docs</title><meta name="description" content="RichTextLabel has a few animated tags built in ([wave], [shake], [tornado])."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-custom-bbcode-text-effect/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to write a custom BBCode text effect in Godot 4 | Dimension Almios docs"><meta property="og:description" content="RichTextLabel has a few animated tags built in ([wave], [shake], [tornado])."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to write a custom BBCode text effect in Godot 4</h1>
+<p>RichTextLabel has a few animated tags built in (<code>[wave]</code>, <code>[shake]</code>, <code>[tornado]</code>). Your own tag is a small class that extends RichTextEffect: Godot calls it for every letter inside the tag, every frame, and you move, tint or hide that letter.</p>
+<p>Save this script as <code>rich_text_wobble.gd</code>. It adds a <code>[wobble]</code> tag that makes each letter bob on its own beat.</p>
+<pre><code class="language-gdscript">@tool
+class_name RichTextWobble
+extends RichTextEffect
+
+# [wobble amp=6 freq=4]text[/wobble]
+var bbcode := &quot;wobble&quot;
+
+func _process_custom_fx(char_fx: CharFXTransform) -&gt; bool:
+    var amp: float = char_fx.env.get(&quot;amp&quot;, 6.0)
+    var freq: float = char_fx.env.get(&quot;freq&quot;, 4.0)
+    char_fx.offset.y = sin(char_fx.elapsed_time * freq + char_fx.range.x * 0.6) * amp
+    return true
+</code></pre>
+<pre><code class="language-gdscript">var label := RichTextLabel.new()
+label.bbcode_enabled = true
+label.install_effect(RichTextWobble.new())
+label.text = &quot;A [wobble amp=10]wobbly[/wobble] word.&quot;
+</code></pre>
+<h2>How it works</h2>
+<ul>
+<li>The variable must be called <code>bbcode</code>: its value is the name of the tag.</li>
+<li><code>char_fx.env</code> holds what was written in the tag (<code>amp=10</code>), as a Dictionary. <code>get("amp", 6.0)</code> gives a default when the tag has no value.</li>
+<li><code>elapsed_time</code> is the time in seconds since the label entered the scene tree; it starts again from 0 each time the label's text changes and stops while the label is paused. <code>range.x</code> is the index of the letter in the text. Adding the index to the time shifts each letter's phase: without it the whole word moves up and down as one block.</li>
+<li><code>offset</code> moves the letter in pixels. <code>color</code> is the colour the letter is drawn with (replace it or change its alpha), <code>visible</code> hides the letter and lets its neighbours take its place (use a transparent colour to keep the gap), and returning <code>true</code> tells the label the letter was handled.</li>
+<li><code>@tool</code> lets the effect play in the editor, and <code>class_name</code> makes it appear in the Inspector: in the label's <code>Custom Effects</code> list, add an element and pick New RichTextWobble. <code>install_effect</code> does the same from code.</li>
+</ul>
+<h2>Things that go wrong</h2>
+<ul>
+<li>Nothing moves and the tag shows as text: <code>bbcode_enabled</code> is off, or the effect is not installed on this label. Each RichTextLabel has its own list.</li>
+<li>A value written in the tag arrives as an int when it has no decimal point (<code>amp=10</code>). Typing the variable (<code>var amp: float</code>) converts it; an untyped one keeps the int and integer division surprises follow.</li>
+<li>Moving letters far (more than the line height) pushes them under the next line or out of the label's rectangle, where <code>clip_contents</code> cuts them.</li>
+<li>An effect that uses a random number each frame flickers. Derive the "random" value from <code>range.x</code> and a slow clock, so each letter keeps its value for a moment.</li>
+<li>Effects keep the label redrawing every frame. A page of text with an effect on every letter costs more than one shouted word: keep the tags for the words that matter.</li>
+</ul>
+<h2>With Text FX</h2>
+<p>Text FX by Dimension Almios has 22 text effects written as BBCode tags, a typewriter with 12 entrances for the letters, pauses, speed changes and events written in the text itself, a voice blip per letter and a ready dialogue box, on a normal RichTextLabel with your own fonts and theme: <code>$Dialogue.show_text("Hello [bounce]traveller[/bounce]... [pause=0.5]Watch [shout]out[/shout]!")</code>. Godot 4.3 and newer.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-text-fx">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-text-fx/">Full documentation of the pack</a></p><p class="also">Also in the <a href="https://dimensionalmios.itch.io/almios-complete-collection">Almios Complete Collection</a>: all 15 paid Godot 4 packs in one purchase.</p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to write a custom BBCode text effect in Godot 4", "description": "RichTextLabel has a few animated tags built in ([wave], [shake], [tornado]).", "url": "https://dimensionalmios.com/guides/godot-4-custom-bbcode-text-effect/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

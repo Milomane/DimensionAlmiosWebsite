@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to add camera recoil (a kick) in Godot 4 | Dimension Almios docs</title><meta name="description" content="A shake says &quot;something big happened&quot;. A kick says where it came from: the view jumps a few pixels in one direction when a gun fires or a blow lands, then springs back."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-camera-recoil/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to add camera recoil (a kick) in Godot 4 | Dimension Almios docs"><meta property="og:description" content="A shake says &quot;something big happened&quot;. A kick says where it came from: the view jumps a few pixels in one direction when a gun fires or a blow lands, then springs back."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to add camera recoil (a kick) in Godot 4</h1>
+<p>A shake says "something big happened". A kick says where it came from: the view jumps a few pixels in one direction when a gun fires or a blow lands, then springs back. It is one vector and a damped spring on the Camera2D.</p>
+<p>Put this script on your Camera2D and call <code>kick(Vector2.LEFT, 12)</code> with the direction the view should jump: against the shot for a recoil, along the blow for an impact.</p>
+<pre><code class="language-gdscript">extends Camera2D
+
+@export var stiffness := 180.0
+@export var damping := 16.0
+
+var _kick := Vector2.ZERO
+var _speed := Vector2.ZERO
+
+## Pushes the view by `pixels` (at a zoom of 1) along `direction`. It springs back by itself.
+func kick(direction: Vector2, pixels := 12.0) -&gt; void:
+    _kick += direction.normalized() * pixels
+
+func _process(delta: float) -&gt; void:
+    if _kick == Vector2.ZERO and _speed == Vector2.ZERO:
+        return
+    # a damped spring pulls the kick back to zero, in steps of 1/120 s at most
+    var left := delta
+    while left &gt; 0.0:
+        var step := minf(left, 1.0 / 120.0)
+        _speed += (-stiffness * _kick - damping * _speed) * step
+        _kick += _speed * step
+        left -= step
+    if _kick.length() &lt; 0.05 and _speed.length() &lt; 0.5:
+        _kick = Vector2.ZERO
+        _speed = Vector2.ZERO
+    offset = _kick
+</code></pre>
+<h2>How it works</h2>
+<ul>
+<li>The kick is applied at once, at full size: the first frame is the strongest, which is what makes it read as an impact. Easing into it would feel like the camera drifting.</li>
+<li>The spring pulls back with a force proportional to the distance (<code>stiffness</code>) and brakes with a force proportional to the speed (<code>damping</code>). With these values the view comes back in about a quarter of a second, overshoots a little and settles: one small bounce.</li>
+<li>The spring is stepped at 1/120 s or less. Stepped once per frame it would behave differently at 30 and at 144 frames a second, and a long frame could make it explode.</li>
+<li>Kicks add up (<code>+=</code>), so a machine gun pushes the view further than one shot, and the spring keeps it from running away.</li>
+<li>When both the kick and its speed are tiny they are set to exactly zero and the function returns early: an idle camera costs nothing and sits on whole pixels.</li>
+</ul>
+<h2>Things that go wrong</h2>
+<ul>
+<li>This script owns <code>offset</code>. If your game already uses the camera's offset (a look-ahead in the walking direction), keep that value in a variable of your own and write <code>offset = look_ahead + _kick</code>.</li>
+<li>Raise <code>damping</code> to about 27 (twice the square root of <code>stiffness</code>) for no bounce at all; lower it for a wobblier camera. Changing <code>stiffness</code> alone changes the speed of the return.</li>
+<li>12 pixels is a lot on a 320 x 180 pixel art game and nothing on a 4K one. Think of the kick as a share of the screen: 1 to 2 % of its width is a strong one. <code>offset</code> is in world units, so at a camera <code>zoom</code> of 2 a kick of 12 shows as 24 pixels: divide <code>pixels</code> by <code>zoom.x</code> if your camera zooms.</li>
+<li>With position smoothing on, the kick is not smoothed (offset is applied after it), which is what you want. Moving the camera's <code>position</code> instead would be smoothed into mush.</li>
+<li>Some players feel sick with camera motion. Put a "screen shake" slider in the options and multiply <code>pixels</code> by it.</li>
+</ul>
+<h2>With Screen Shake</h2>
+<p>Screen Shake by Dimension Almios is a free node for Camera2D and Camera3D with this kick (<code>kick(Vector2.DOWN, 0.7)</code>, a recoil that springs back with a bounce), a shake along a direction (<code>shake_along(0.6, hit_direction)</code>), a zoom punch (<code>zoom_punch(0.6)</code>), a steady rumble, a slow sway and ready presets such as <code>preset("explosion")</code>. MIT licence, Godot 4.3 and newer, <a href="https://github.com/dimensionalmios/godot-screen-shake">source on GitHub</a>.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-free-screen-shake">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-free-screen-shake/">Full documentation of the pack</a></p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to add camera recoil (a kick) in Godot 4", "description": "A shake says \"something big happened\". A kick says where it came from: the view jumps a few pixels in one direction when a gun fires or a blow lands, then springs back.", "url": "https://dimensionalmios.com/guides/godot-4-camera-recoil/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

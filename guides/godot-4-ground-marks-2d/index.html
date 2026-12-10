@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to leave marks on the ground in Godot 4 (blood, scorch, footprints) | Dimension Almios docs</title><meta name="description" content="A mark that stays where the hit happened makes a fight leave a trace: a splat, a scorch after an explosion, footprints in snow. The simple way is one Sprite2D per mark."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-ground-marks-2d/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to leave marks on the ground in Godot 4 (blood, scorch, footprints) | Dimension Almios docs"><meta property="og:description" content="A mark that stays where the hit happened makes a fight leave a trace: a splat, a scorch after an explosion, footprints in snow. The simple way is one Sprite2D per mark."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</h1>
+<p>A mark that stays where the hit happened makes a fight leave a trace: a splat, a scorch after an explosion, footprints in snow. The simple way is one Sprite2D per mark. It works until the thousandth mark, so the script below caps the count and reuses the oldest mark instead of making a new one.</p>
+<p>Add a Node2D named <code>Marks</code> to your level, after the floor and before the characters in the scene tree (a node lower in the Scene dock is drawn on top), put this script on it and give it a texture (a white splat on a transparent background, which <code>color</code> then tints).</p>
+<pre><code class="language-gdscript">extends Node2D
+
+@export var texture: Texture2D
+@export var max_marks := 200
+## The oldest marks fade out over this many, so a reused mark never pops out of sight.
+@export var fade_last := 20
+
+var _marks: Array[Sprite2D] = []
+
+func add_mark(at: Vector2, angle := randf() * TAU, size := 1.0, color := Color.WHITE) -&gt; void:
+    var mark: Sprite2D
+    if _marks.size() &gt;= max_marks:
+        mark = _marks.pop_front()
+        move_child(mark, -1)        # the reused mark is the newest: draw it on top
+    else:
+        mark = Sprite2D.new()
+        mark.texture = texture
+        add_child(mark)
+    mark.global_position = at
+    mark.rotation = angle
+    mark.scale = Vector2.ONE * size
+    mark.modulate = color
+    mark.self_modulate.a = 1.0
+    _marks.append(mark)
+    if _marks.size() == max_marks:
+        for i in mini(fade_last, max_marks - 1):
+            _marks[i].self_modulate.a = float(i + 1) / (fade_last + 1)
+</code></pre>
+<pre><code class="language-gdscript">$Marks.add_mark(enemy.global_position, hit_direction.angle(), randf_range(0.8, 1.4), Color.DARK_RED)
+</code></pre>
+<h2>How it works</h2>
+<ul>
+<li>The marks are children of one node placed between the floor and the characters, so draw order is settled once: everything walks over them.</li>
+<li>Past <code>max_marks</code>, the oldest sprite is moved to the new place instead of being freed and a new one created. No allocation during a fight, and the number of sprites the engine draws never grows.</li>
+<li><code>modulate</code> carries the colour of the mark and <code>self_modulate</code> its fade, so the two do not overwrite each other. The oldest twenty get paler step by step: by the time a mark is reused it is nearly invisible, and nobody sees it jump.</li>
+<li>A random angle and a size between 0.8 and 1.4 hide the fact that every mark is the same picture. Two or three textures picked at random hide it better.</li>
+</ul>
+<h2>Things that go wrong</h2>
+<ul>
+<li>Marks on a moving platform must be children of the platform, or they stay behind in the air. Give each platform its own <code>Marks</code> node.</li>
+<li>With Y sorting on the parent, the whole <code>Marks</code> node is sorted as one item at its own Y position, so it is drawn over every character standing above that line. Keep the marks node out of the Y sorted branch, or give the characters a higher <code>z_index</code> than the marks and the floor.</li>
+<li>200 sprites with one small texture are cheap. 5000 are not, and a long session reaches any cap you set. For marks with no limit, the picture has to be painted once into a texture that keeps it, instead of being a node per mark.</li>
+<li>A splat thrown "along the hit" needs a texture drawn pointing one way (to the right) and <code>hit_direction.angle()</code> as its angle. A round blot can take any angle.</li>
+<li>On a pixel art game, rotate by quarter turns only and keep <code>size</code> at 1, or the marks are the only blurry thing on screen.</li>
+</ul>
+<h2>With Surface Marks FX</h2>
+<p>Surface Marks FX by Dimension Almios is the version with no limit: a 2D layer that keeps everything you stamp on it and costs nothing per frame once drawn, with procedural brushes (blood splats and pools, scorch, cracks, footprints, tyre tracks and skid marks, paint, slime), ready emitters such as footprints that turn red after walking through blood, and decals for 3D. One line per mark: <code>$Marks.stamp(SurfaceMarks2D.Brush.SPLAT, hit_position, hit_direction.angle() + PI / 2, 80.0, Color.DARK_RED)</code>. Blood Splat Lite is its free piece: <code>$Splatter.splat(enemy.global_position, bullet_direction)</code>.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-surface-marks">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-surface-marks/">Full documentation of the pack</a></p><p class="also">Also in the <a href="https://dimensionalmios.itch.io/almios-complete-collection">Almios Complete Collection</a>: all 15 paid Godot 4 packs in one purchase.</p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to leave marks on the ground in Godot 4 (blood, scorch, footprints)", "description": "A mark that stays where the hit happened makes a fight leave a trace: a splat, a scorch after an explosion, footprints in snow. The simple way is one Sprite2D per mark.", "url": "https://dimensionalmios.com/guides/godot-4-ground-marks-2d/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

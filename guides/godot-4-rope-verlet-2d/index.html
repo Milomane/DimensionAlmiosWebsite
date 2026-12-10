@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to make a 2D rope in Godot 4 with Verlet integration | Dimension Almios docs</title><meta name="description" content="A rope that hangs, swings and follows what it is tied to does not need the physics engine."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-rope-verlet-2d/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to make a 2D rope in Godot 4 with Verlet integration | Dimension Almios docs"><meta property="og:description" content="A rope that hangs, swings and follows what it is tied to does not need the physics engine."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to make a 2D rope in Godot 4 with Verlet integration</h1>
+<p>A rope that hangs, swings and follows what it is tied to does not need the physics engine. Keep a list of points, move each one by its own speed and gravity, then pull neighbours back to the right distance a few times per step. That is Verlet integration, and it fits in one script on a Line2D.</p>
+<p>Add a Line2D as a child of the node the rope hangs from (a hook, a lamp post, the player's hand), give it a width, and put this script on it.</p>
+<pre><code class="language-gdscript">extends Line2D
+
+@export var length := 240.0
+@export var segments := 16
+@export var gravity := Vector2(0, 980)
+@export_range(0.9, 1.0) var damping := 0.99
+@export var iterations := 8
+## The node the far end is tied to. Empty: the end hangs free.
+@export var end_anchor: Node2D
+
+var _pos := PackedVector2Array()
+var _old := PackedVector2Array()
+
+func _ready() -&gt; void:
+    for i in segments + 1:
+        _pos.append(global_position + Vector2(0, length * i / segments))
+    _old = _pos.duplicate()
+
+func _physics_process(delta: float) -&gt; void:
+    var rest := length / segments
+    # each point keeps going the way it went (where it is minus where it was), and falls
+    for i in _pos.size():
+        var p := _pos[i]
+        _pos[i] = p + (p - _old[i]) * damping + gravity * delta * delta
+        _old[i] = p
+    # then neighbours are pulled back to one segment apart, a few passes
+    for n in iterations:
+        _pos[0] = global_position
+        if end_anchor:
+            _pos[segments] = end_anchor.global_position
+        for i in segments:
+            var d := _pos[i + 1] - _pos[i]
+            var dist := d.length()
+            if dist &lt; 0.0001:
+                continue
+            var fix := d * ((dist - rest) / dist)
+            var a_held := i == 0
+            var b_held := end_anchor != null and i + 1 == segments
+            if a_held and b_held:
+                continue
+            if a_held:
+                _pos[i + 1] -= fix
+            elif b_held:
+                _pos[i] += fix
+            else:
+                _pos[i] += fix * 0.5
+                _pos[i + 1] -= fix * 0.5
+    points = global_transform.affine_inverse() * _pos
+</code></pre>
+<h2>How it works</h2>
+<ul>
+<li>There is no velocity variable. A point's speed is the gap between its position now and one step ago, which is why moving a point by hand (the pinned ends) pulls the rest of the rope along without any force to tune.</li>
+<li><code>gravity * delta * delta</code> is the distance gravity adds in one step. It only stays right at a fixed step, so the rope runs in <code>_physics_process</code>, never in <code>_process</code>. The physics step is <code>Engine.time_scale / Engine.physics_ticks_per_second</code>: it changes when you change the time scale, and this simple rope does not follow a slow motion correctly.</li>
+<li>One pass over the segments fixes each pair but disturbs its neighbours. Repeating the pass spreads the correction: 8 passes hold a 16 segment rope within a few percent of its length. More passes make it stiffer, fewer make it stretch like rubber.</li>
+<li>The points live in world space and are converted for drawing on the last line, so the rope does not turn or scale with its parent.</li>
+</ul>
+<h2>Things that go wrong</h2>
+<ul>
+<li>A long rope that stretches under its own weight needs more <code>iterations</code> or fewer <code>segments</code>, not a stronger pull.</li>
+<li><code>damping</code> at 1.0 swings for ever. 0.99 loses about half of the speed every second at 60 steps a second; lower it for a rope that feels wet or heavy.</li>
+<li>A rope tied to a character that moves in <code>_physics_process</code> must step after the character, or it trails one step behind: put the rope lower in the tree, or raise its <code>process_physics_priority</code>.</li>
+<li>Two anchors further apart than <code>length</code> cannot be satisfied: the rope shakes. Clamp the distance in your game, or let the rope snap.</li>
+<li>This rope goes through walls. Collisions are where the real work starts: each point has to be pushed out of what it touches after every pass, without adding speed.</li>
+</ul>
+<h2>With Rope and Cloth 2D</h2>
+<p>Rope and Cloth 2D by Dimension Almios is this solver finished, in pure GDScript: a <code>Rope2D</code> node for ropes, chains, vines, rope bridges and grappling hooks that ties to any Node2D with <code>end_anchor</code>, stops against physics bodies and tiles with <code>collision_mask</code>, pushes other ropes aside with <code>collide_with_ropes</code> and can be cut at any point with <code>cut(i)</code>; and a <code>Cloth2D</code> node for capes, flags and banners, which tear when stretched too far. Tested on Godot 4.3 and 4.7 with the Forward+, Mobile and Compatibility renderers, and in a Web export.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-rope-cloth-2d">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-rope-cloth-2d/">Full documentation of the pack</a></p><p class="also">Also in the <a href="https://dimensionalmios.itch.io/almios-complete-collection">Almios Complete Collection</a>: all 15 paid Godot 4 packs in one purchase.</p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to make a 2D rope in Godot 4 with Verlet integration", "description": "A rope that hangs, swings and follows what it is tied to does not need the physics engine.", "url": "https://dimensionalmios.com/guides/godot-4-rope-verlet-2d/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

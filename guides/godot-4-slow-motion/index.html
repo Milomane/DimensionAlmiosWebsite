@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to do slow motion in Godot 4 and ease back to normal | Dimension Almios docs</title><meta name="description" content="Slow motion is one property, Engine.time_scale. The trap is the way back: by default anything you use to time the return (a Timer, a Tween, delta) is slowed down too, so..."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-slow-motion/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to do slow motion in Godot 4 and ease back to normal | Dimension Almios docs"><meta property="og:description" content="Slow motion is one property, Engine.time_scale. The trap is the way back: by default anything you use to time the return (a Timer, a Tween, delta) is slowed down too, so..."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to do slow motion in Godot 4 and ease back to normal</h1>
+<p>Slow motion is one property, <code>Engine.time_scale</code>. The trap is the way back: by default anything you use to time the return (a Timer, a Tween, <code>delta</code>) is slowed down too, so "0.4 seconds of slow motion" lasts more than a second. Godot 4.4 added <code>Timer.ignore_time_scale</code> and <code>Tween.set_ignore_time_scale()</code>; they do not exist in 4.3. Time the effect on the real clock instead.</p>
+<p>Put this script on an autoload named <code>SlowMo</code>, and call <code>SlowMo.slowmo()</code> on a kill, a parry or a near miss.</p>
+<pre><code class="language-gdscript">extends Node
+
+var _from := 1.0
+var _hold_until := 0.0
+var _back := 0.0
+var _active := false
+
+func _ready() -&gt; void:
+    process_mode = Node.PROCESS_MODE_ALWAYS
+
+## Slows the game to `scale` (0.3 is 30 % speed), holds it for `hold` real seconds,
+## then eases back to normal over `ease_back` real seconds.
+func slowmo(scale := 0.3, hold := 0.4, ease_back := 0.3) -&gt; void:
+    Engine.time_scale = scale
+    _from = scale
+    _hold_until = Time.get_ticks_msec() / 1000.0 + hold
+    _back = ease_back
+    _active = true
+
+func _process(_delta: float) -&gt; void:
+    if not _active:
+        return
+    var t := Time.get_ticks_msec() / 1000.0 - _hold_until
+    if t &lt; 0.0:
+        return
+    if t &gt;= _back:
+        Engine.time_scale = 1.0
+        _active = false
+        return
+    var k := t / _back
+    Engine.time_scale = lerpf(_from, 1.0, k * k * (3.0 - 2.0 * k))
+</code></pre>
+<h2>How it works</h2>
+<ul>
+<li><code>Engine.time_scale</code> multiplies the <code>delta</code> that <code>_process</code> and <code>_physics_process</code> receive, so everything that moves with <code>delta</code> slows down together: characters, physics bodies, particles, animations, Tweens and Timers.</li>
+<li><code>Time.get_ticks_msec()</code> is the real clock: it does not care about the time scale. The hold and the return are measured on it, so they last what you asked for.</li>
+<li>The return is a smoothstep (<code>k * k * (3 - 2k)</code>): the speed leaves the slow value gently and lands on 1 gently. A straight line makes the end of the effect feel like a gear change.</li>
+<li>A second call during the first simply starts again from the new values: there is one state, not a stack.</li>
+</ul>
+<h2>Things that go wrong</h2>
+<ul>
+<li><code>get_tree().create_timer(0.4)</code> waits 0.4 seconds of game time. Its fourth argument ignores the time scale: <code>create_timer(0.4, true, false, true)</code>.</li>
+<li>The sound keeps its normal pitch. For the classic low, stretched sound, follow the scale each frame: <code>AudioServer.playback_speed_scale = Engine.time_scale</code>.</li>
+<li>The HUD and the menus slow down with the game if they animate with <code>delta</code> or Tweens. Animate what must stay crisp on the real clock, as above.</li>
+<li>A time scale of 0 is not a pause: <code>delta</code> becomes 0 and code that divides by it breaks. Use <code>get_tree().paused</code> to pause, and a small value such as 0.05 for a freeze frame.</li>
+<li><code>Engine.time_scale</code> is global and a scene change does not reset it. As an autoload this script survives the change and finishes the return by itself. If you move the code to a node inside the level, that node is freed with the level and the scale stays low: set <code>Engine.time_scale = 1.0</code> when you load a level. Set <code>Engine.time_scale = 1.0</code> when you load a level.</li>
+</ul>
+<h2>With Game Feel Kit</h2>
+<p>The Game Feel Kit by Dimension Almios has <code>Juice.slowmo(0.3, 0.6)</code>, slow motion that eases back to normal, and <code>Juice.hitstop(0.08)</code>, a freeze frame counted in real seconds, next to camera shake and kick, hit flash, squash and stretch, sparks and damage numbers, or all of them in one call with <code>Juice.hit(...)</code>. Tested on Godot 4.3 and 4.7, 2D and 3D.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-game-feel-kit">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-game-feel-kit/">Full documentation of the pack</a></p><p class="also">Also in the <a href="https://dimensionalmios.itch.io/almios-complete-collection">Almios Complete Collection</a>: all 15 paid Godot 4 packs in one purchase.</p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to do slow motion in Godot 4 and ease back to normal", "description": "Slow motion is one property, Engine.time_scale. The trap is the way back: by default anything you use to time the return (a Timer, a Tween, delta) is slowed down too, so...", "url": "https://dimensionalmios.com/guides/godot-4-slow-motion/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

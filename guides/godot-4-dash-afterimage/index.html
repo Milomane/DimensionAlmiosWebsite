@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to make a dash afterimage (ghost trail) in Godot 4 | Dimension Almios docs</title><meta name="description" content="The trail of fading copies behind a dashing character is a few Sprite2D nodes: each one is a copy of the sprite at the moment it was made, left in the level, tinted, and..."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-dash-afterimage/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to make a dash afterimage (ghost trail) in Godot 4 | Dimension Almios docs"><meta property="og:description" content="The trail of fading copies behind a dashing character is a few Sprite2D nodes: each one is a copy of the sprite at the moment it was made, left in the level, tinted, and..."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to make a dash afterimage (ghost trail) in Godot 4</h1>
+<p>The trail of fading copies behind a dashing character is a few Sprite2D nodes: each one is a copy of the sprite at the moment it was made, left in the level, tinted, and faded out by a Tween that frees it at the end.</p>
+<p>Add a Node2D named <code>Ghosts</code> as a child of the character's Sprite2D with this script, and set <code>emitting</code> to true for the length of the dash.</p>
+<pre><code class="language-gdscript">extends Node2D
+
+@export var interval := 0.04       # seconds between two copies
+@export var lifetime := 0.3        # seconds a copy takes to fade
+@export var min_distance := 12.0   # pixels moved before the next copy
+@export var color := Color(0.5, 0.8, 1.0, 0.7)
+var emitting := false
+
+var _wait := 0.0
+var _last := Vector2.INF
+
+func _process(delta: float) -&gt; void:
+    _wait -= delta
+    if not emitting or _wait &gt; 0.0:
+        return
+    var sprite := get_parent() as Sprite2D
+    if sprite.global_position.distance_to(_last) &lt; min_distance:
+        return
+    _wait = interval
+    _last = sprite.global_position
+    var ghost := Sprite2D.new()
+    ghost.texture = sprite.texture
+    ghost.hframes = sprite.hframes
+    ghost.vframes = sprite.vframes
+    ghost.frame = sprite.frame
+    ghost.flip_h = sprite.flip_h
+    ghost.flip_v = sprite.flip_v
+    ghost.centered = sprite.centered
+    ghost.offset = sprite.offset
+    ghost.modulate = color
+    ghost.z_index = sprite.z_index - 1
+    # in the level, not under the character: a child would follow the dash
+    get_tree().current_scene.add_child(ghost)
+    ghost.global_transform = sprite.global_transform
+    var tween := ghost.create_tween()
+    tween.tween_property(ghost, &quot;modulate:a&quot;, 0.0, lifetime)
+    tween.tween_callback(ghost.queue_free)
+</code></pre>
+<pre><code class="language-gdscript">$Sprite2D/Ghosts.emitting = true
+await get_tree().create_timer(0.25).timeout
+$Sprite2D/Ghosts.emitting = false
+</code></pre>
+<h2>How it works</h2>
+<ul>
+<li>The copy takes the frame, the flips and the offset of the sprite, so a sprite sheet animation leaves the right pose behind, and <code>global_transform</code> gives it the same place, rotation and scale.</li>
+<li>The Tween is created by the ghost itself (<code>ghost.create_tween()</code>): it stops with the ghost if the level is freed, and pauses with it.</li>
+<li><code>min_distance</code> keeps a character that stands still, or dashes into a wall, from stacking copies on one spot until they add up to a solid shape.</li>
+<li><code>z_index - 1</code> draws the copies behind the character, and also behind every node with a higher Z index, wherever it is in the tree. A background left at the default <code>z_index</code> 0 hides them: give the background a lower <code>z_index</code> than the copies, for example -10. <code>z_index</code> is relative to the parent by default, so if the character's parents have their own <code>z_index</code>, add it to the ghost's.</li>
+</ul>
+<h2>Things that go wrong</h2>
+<ul>
+<li><code>modulate</code> multiplies the sprite's colours: a blue tint on a red cape gives a dark copy, not a blue one. A silhouette in one flat colour needs a small shader on the ghost that keeps the texture's alpha and replaces its colour.</li>
+<li>An AnimatedSprite2D has no <code>texture</code>: read the current image with <code>sprite_frames.get_frame_texture(animation, frame)</code>.</li>
+<li>A sprite with its own ShaderMaterial (an outline, a palette swap) loses it on the copies unless you also copy <code>material</code>.</li>
+<li>Twenty copies alive at once is twenty more sprites to draw. Raise <code>interval</code> before you raise <code>lifetime</code>.</li>
+<li>If the character survives a scene change (an autoload, a child of the root), <code>get_tree().current_scene</code> is null until the end of the frame of the change, then it is the new scene. A copy made in that frame raises an error and later ones appear in the new level. Stop emitting before you change scenes. Stop emitting first.</li>
+</ul>
+<h2>With Afterimage</h2>
+<p>Afterimage by Dimension Almios is a free node that does this for a Sprite2D or an AnimatedSprite2D: add <code>Afterimage2D</code> under the sprite and switch <code>emitting</code>. It has three looks (the sprite itself, its shading in one colour, a flat silhouette), a gradient over the life of a copy, an additive glow for dark scenes, and <code>burst()</code> to leave one copy right now. MIT licence, Godot 4.3 and newer.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-free-afterimage">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-free-afterimage/">Full documentation of the pack</a></p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to make a dash afterimage (ghost trail) in Godot 4", "description": "The trail of fading copies behind a dashing character is a few Sprite2D nodes: each one is a copy of the sprite at the moment it was made, left in the level, tinted, and...", "url": "https://dimensionalmios.com/guides/godot-4-dash-afterimage/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>
