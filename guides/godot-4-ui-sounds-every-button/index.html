@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to play a sound on every button in Godot 4 | Dimension Almios docs</title><meta name="description" content="Wiring pressed and mouse_entered by hand on each button does not last: the tenth menu has a silent button."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-ui-sounds-every-button/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to play a sound on every button in Godot 4 | Dimension Almios docs"><meta property="og:description" content="Wiring pressed and mouse_entered by hand on each button does not last: the tenth menu has a silent button."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to play a sound on every button in Godot 4</h1>
+<p>Wiring <code>pressed</code> and <code>mouse_entered</code> by hand on each button does not last: the tenth menu has a silent button. An autoload can listen to the scene tree instead and hook every button the moment it appears, in every scene, with no code per button.</p>
+<p>Create a scene with one plain Node, put this script on it, drop a hover sound and a click sound in the Inspector, save it as <code>ui_sounds.tscn</code> and add that scene in Project Settings, Globals, as an autoload named <code>UISounds</code>.</p>
+<pre><code class="language-gdscript">extends Node
+
+@export var hover_sound: AudioStream
+@export var click_sound: AudioStream
+@export var volume_db := -6.0
+## Hover sounds closer than this, in seconds, are skipped.
+@export var hover_gap := 0.05
+
+var _players: Array[AudioStreamPlayer] = []
+var _next := 0
+var _last_hover := -1.0
+
+func _ready() -&gt; void:
+    process_mode = Node.PROCESS_MODE_ALWAYS
+    for i in 4:
+        var p := AudioStreamPlayer.new()
+        add_child(p)
+        _players.append(p)
+    get_tree().node_added.connect(_hook)
+    _hook_all(get_tree().root)
+
+func _hook_all(n: Node) -&gt; void:
+    _hook(n)
+    for c in n.get_children(true):
+        _hook_all(c)
+
+func _hook(n: Node) -&gt; void:
+    # the mark holds the button's own id: duplicate() copies the mark, not the connections
+    if not n is BaseButton or n.get_meta(&quot;ui_sounds_hooked&quot;, 0) == n.get_instance_id():
+        return
+    n.set_meta(&quot;ui_sounds_hooked&quot;, n.get_instance_id())
+    var b := n as BaseButton
+    b.mouse_entered.connect(_on_hover.bind(b))
+    b.focus_entered.connect(_on_hover.bind(b))
+    b.pressed.connect(play.bind(click_sound))
+
+func _on_hover(b: BaseButton) -&gt; void:
+    var now := Time.get_ticks_msec() / 1000.0
+    if b.disabled or now - _last_hover &lt; hover_gap:
+        return
+    _last_hover = now
+    play(hover_sound, 1.0)
+
+func play(sound: AudioStream, pitch := randf_range(0.97, 1.03)) -&gt; void:
+    if sound == null:
+        return
+    var p := _players[_next]
+    _next = (_next + 1) % _players.size()
+    p.stream = sound
+    p.volume_db = volume_db
+    p.pitch_scale = pitch
+    p.play()
+</code></pre>
+<h2>How it works</h2>
+<ul>
+<li><code>SceneTree.node_added</code> fires for every node that enters the tree, so a button made by code or a menu loaded later is hooked like the others. <code>_hook_all</code> takes care of the buttons that were there before the autoload woke up. It passes <code>true</code> to <code>get_children()</code> to walk internal children too: the OK button of a dialog sits under one.</li>
+<li><code>BaseButton</code> is the base class of Button, TextureButton and LinkButton, and through Button of CheckBox, CheckButton, OptionButton and MenuButton: one test covers them all.</li>
+<li>The meta <code>ui_sounds_hooked</code> keeps a button from being connected twice when it leaves the tree and comes back. It holds the button's own id and not just <code>true</code>: <code>duplicate()</code> copies a node's metadata but not connections made by code, so a copy carrying a plain mark would be skipped and stay silent, which is every inventory slot built from a template.</li>
+<li>Four players in turn let a hover and a click overlap. With one player the click would cut the hover short.</li>
+<li><code>focus_entered</code> is the hover of a gamepad or keyboard player: without it the menu is silent for them. A mouse click also gives the button the focus, so a click on a button that did not have it plays the hover sound once more at the press.</li>
+<li><code>PROCESS_MODE_ALWAYS</code> keeps the players running while the tree is paused. Without it, a sound that is playing when the pause starts (the click that opened the pause menu) freezes and finishes when the game resumes.</li>
+</ul>
+<h2>Things that go wrong</h2>
+<ul>
+<li>A mouse swept across a list fires <code>mouse_entered</code> on every row in a few milliseconds. <code>hover_gap</code> drops the extra ones; without it the sweep sounds like a machine gun.</li>
+<li>The same click sample played many times a second sounds robotic. The small random pitch on <code>play</code> hides it; several variants of the sample, picked in turn, hide it better.</li>
+<li><code>grab_focus()</code> on the first button when a menu opens plays a hover sound nobody asked for. <code>grab_focus()</code> only works once the button is inside the tree, so after the hook: write <code>UISounds._last_hover = Time.get_ticks_msec() / 1000.0</code> on the line before it, and that hover falls inside the gap.</li>
+<li>A disabled button still gets <code>mouse_entered</code>: the <code>disabled</code> test keeps it quiet. It never emits <code>pressed</code>, so the click needs no test.</li>
+<li>The rows of a PopupMenu (the list of an OptionButton or a MenuButton) are not buttons. Its <code>id_pressed</code> signal fires when a row is chosen, by a click or with the accept key, and <code>id_focused</code> only when the player moves through the rows with the keyboard or a gamepad, not when the mouse passes over them. Both pass one number, the item id (in 4.3 <code>id_focused</code> passes the row index instead), so connect a function that takes it, for example from the menu's script: <code>$OptionButton.get_popup().id_pressed.connect(func(_id): UISounds.play(UISounds.click_sound))</code>.</li>
+<li>Send the players to their own audio bus (<code>p.bus = &amp;"UI"</code>) so the options menu can have a UI volume slider. Add a bus with that name first (Audio, in the editor's bottom panel): a name that does not exist falls back on Master.</li>
+</ul>
+<h2>With UI Sound Effects</h2>
+<p>UI Sound Effects by Dimension Almios is the same idea finished: 312 synthesized sounds in 6 styles (soft wood, retro 8-bit, glass, bubbles, magic and sci-fi), 13 sounds per style in 4 variants each, as WAV and OGG for any engine, and a Godot 4 autoload that also plays toggle sounds on CheckBox and CheckButton and ticks on sliders (for what the player does, not for values your code sets), plays the focus hover for keys and gamepads only, and lets one button pick its own sound with <code>set_meta("ui_sound", "purchase")</code>.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-ui-sounds">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-ui-sounds/">Full documentation of the pack</a></p>
+<p>The 6 styles can be heard in the browser first:</p>
+<p>https://dimensionalmios.github.io/ui-sounds/</p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to play a sound on every button in Godot 4", "description": "Wiring pressed and mouse_entered by hand on each button does not last: the tenth menu has a silent button.", "url": "https://dimensionalmios.com/guides/godot-4-ui-sounds-every-button/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-heat-haze-shader/index.html">How to make a heat haze shader in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

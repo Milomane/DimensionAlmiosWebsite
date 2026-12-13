@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to make a heat haze shader in Godot 4 | Dimension Almios docs</title><meta name="description" content="The air above a campfire, a forge or a lava pool bends what is behind it."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-heat-haze-shader/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to make a heat haze shader in Godot 4 | Dimension Almios docs"><meta property="og:description" content="The air above a campfire, a forge or a lava pool bends what is behind it."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to make a heat haze shader in Godot 4</h1>
+<p>The air above a campfire, a forge or a lava pool bends what is behind it. Godot has no node for that, but a canvas item shader can read the screen that is already drawn and shift it a few pixels with a noise that rises. Put it on a ColorRect placed over the hot area and the picture behind the rect wobbles.</p>
+<p>Create a ColorRect over the heat source, bottom edge on the fire, give it a ShaderMaterial with this shader and set <code>rect_size</code> to the size of the rect in pixels:</p>
+<pre><code class="language-glsl">shader_type canvas_item;
+
+// Heat haze: the air above a fire, a forge, lava or hot sand wobbles. Put it on a ColorRect
+// placed over the hot area, bottom edge on the heat source, and set rect_size to the rect's
+// size. It reads the screen behind the rect and shifts it with two layers of rising noise.
+// The shift dies out towards the top, the sides and the very bottom of the rect, so no edge
+// of the rect shows. No texture needed. MIT licence.
+
+uniform sampler2D screen_tex : hint_screen_texture, repeat_disable, filter_linear;
+
+group_uniforms Haze;
+uniform vec2 rect_size = vec2(320.0, 360.0);            // size of the ColorRect, in pixels
+uniform float strength : hint_range(0.0, 24.0) = 6.0;   // largest shift, in screen pixels
+uniform float wave_size : hint_range(8.0, 200.0) = 48.0; // size of one wobble, in pixels
+uniform float speed : hint_range(0.0, 6.0) = 1.4;       // how fast the hot air rises
+uniform float pixel_snap : hint_range(0.0, 8.0) = 0.0;  // pixel art: shift by whole pixels of this size (0 = smooth)
+
+group_uniforms Shape;
+uniform float fade_top : hint_range(0.05, 1.0) = 0.75;  // share of the height over which the haze dies out upwards
+uniform float fade_sides : hint_range(0.01, 0.5) = 0.3;
+uniform float fade_bottom : hint_range(0.0, 0.5) = 0.08;
+uniform vec4 tint : source_color = vec4(1.0, 0.62, 0.3, 0.05);   // warm tint of the hot air, alpha = strength
+
+float hash(vec2 p) {
+    p = fract(p * vec2(0.3183099, 0.3678794)) * 17.0;
+    return fract(p.x * p.y * (p.x + p.y));
+}
+
+// smooth value noise, 0 to 1
+float vnoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash(i);
+    float b = hash(i + vec2(1.0, 0.0));
+    float c = hash(i + vec2(0.0, 1.0));
+    float d = hash(i + vec2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+void fragment() {
+    // the node's modulate alpha fades the whole effect in and out (0 = no haze)
+    float amount = COLOR.a;
+    vec2 p = UV * rect_size / wave_size;
+    float t = TIME * speed;
+    // hot air rises in columns: the picture wobbles mostly left and right, a little up and down.
+    // Two sizes of wobble rising at different rates, so the pattern never repeats in step.
+    float side = vnoise(vec2(p.x, p.y + t)) * 0.65 + vnoise(vec2(p.x * 2.1 + 5.2, p.y * 2.1 + t * 1.7)) * 0.35 - 0.5;
+    float up = vnoise(vec2(p.x * 1.3 + 9.1, p.y * 1.3 + t * 1.3)) - 0.5;
+    // strongest just above the bottom edge, nothing at the top and at the sides
+    float mask = smoothstep(0.0, fade_top, UV.y);
+    mask *= smoothstep(0.0, fade_sides, UV.x) * smoothstep(0.0, fade_sides, 1.0 - UV.x);
+    mask *= smoothstep(0.0, max(fade_bottom, 0.0001), 1.0 - UV.y) * amount;
+    vec2 shift = vec2(side, up * 0.4) * 2.0 * strength * mask;
+    if (pixel_snap &gt; 0.0) {
+        shift = round(shift / pixel_snap) * pixel_snap;
+    }
+    // textureLod, level 0: a plain texture() read of the screen comes out darker on the
+    // Compatibility renderer of Godot 4.3
+    vec3 col = textureLod(screen_tex, SCREEN_UV + shift * SCREEN_PIXEL_SIZE, 0.0).rgb;
+    COLOR = vec4(mix(col, tint.rgb, tint.a * mask), 1.0);
+}
+</code></pre>
+<p>How it works:</p>
+<ul>
+<li>A <code>sampler2D</code> uniform with <code>hint_screen_texture</code> gives the shader the screen as it is drawn so far. <code>SCREEN_UV</code> is where the current pixel sits on that screen, and <code>SCREEN_PIXEL_SIZE</code> is the size of one pixel in those coordinates, so <code>strength</code> is a number of screen pixels.</li>
+<li>The noise is sampled at <code>p.y + t</code>: as time grows the pattern moves up the rect, like hot air. The sideways shift is larger than the vertical one, because rising columns of air bend straight edges left and right.</li>
+<li>The mask is what makes it usable: the shift fades to nothing at the top, at both sides and on the last few percent at the bottom. Without it the rect shows as a hard square of wobble.</li>
+<li>The colour of the ColorRect is not drawn: the shader writes the shifted screen over it. Its alpha, and the node's <code>modulate</code> alpha, set how strong the haze is, so a Tween on <code>modulate:a</code> fades the haze in when the fire is lit.</li>
+</ul>
+<p>A few things to check in your own game:</p>
+<ul>
+<li>The rect must be drawn after what it should bend: lower in the scene tree than the background and the characters, or with a higher <code>z_index</code>. What is drawn after the rect is not bent.</li>
+<li>Two screen-reading nodes that overlap share one copy of the screen: the second does not see what the first drew. Put a BackBufferCopy node between them in the tree, with its Copy Mode set to Viewport, if they must stack.</li>
+<li>For pixel art, set <code>pixel_snap</code> to the size of one art pixel in screen pixels (3 if the art is drawn three times bigger, 1 if the game is rendered small with the <code>viewport</code> stretch mode): the picture then moves by whole art pixels. A shift under half an art pixel becomes no shift, so raise <code>strength</code> with it.</li>
+<li>Keep <code>strength</code> small. 4 to 8 pixels reads as heat; 20 reads as water or a portal. When a zoom or the <code>canvas_items</code> stretch mode draws the picture bigger, the shift stays the same number of screen pixels and looks weaker.</li>
+<li>The shader runs on <code>TIME</code>, which Godot wraps back to zero every hour by default: the haze may jump at that moment.</li>
+</ul>
+<h2>With Aura and Ambient FX</h2>
+<p>The haze needs a fire under it. Aura and Ambient FX by Dimension Almios has a fire, smoke and an ember zone as ready-made scenes you drag into a level, along with a shield, a heal aura, god rays, ground fog, fireflies, falling leaves and snow. The heat haze above is not part of the pack: it is free to use, MIT licence.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-ambient-fx">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-ambient-fx/">Full documentation of the pack</a></p><p class="also">Also in the <a href="https://dimensionalmios.itch.io/almios-complete-collection">Almios Complete Collection</a>: all 15 paid Godot 4 packs in one purchase.</p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to make a heat haze shader in Godot 4", "description": "The air above a campfire, a forge or a lava pool bends what is behind it.", "url": "https://dimensionalmios.com/guides/godot-4-heat-haze-shader/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li><li><a href="../godot-4-ui-sounds-every-button/index.html">How to play a sound on every button in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>
