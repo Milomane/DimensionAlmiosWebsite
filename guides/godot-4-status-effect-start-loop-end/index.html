@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to show a status effect on a character in Godot 4 (burn, freeze, stun) | Dimension Almios docs</title><meta name="description" content="Give the effect three parts: a start that plays once when the state is applied, a loop that repeats while it lasts, and an end that plays once when it is removed."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-status-effect-start-loop-end/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to show a status effect on a character in Godot 4 (burn, freeze, stun) | Dimension Almios docs"><meta property="og:description" content="Give the effect three parts: a start that plays once when the state is applied, a loop that repeats while it lasts, and an end that plays once when it is removed."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to show a status effect on a character in Godot 4 (burn, freeze, stun)</h1>
+<p>Give the effect three parts: a start that plays once when the state is applied, a loop that repeats while it lasts, and an end that plays once when it is removed. Put a <code>Sprite2D</code> under the character, hand it one sprite sheet per part, and switch sheets when one reaches its last frame. A fire that only loops pops in and pops out; with a start and an end it lights up and dies down.</p>
+<p>Attach this script to a <code>Sprite2D</code> that is a child of your character, and assign the three sheets in the Inspector. Each sheet here is a 6 x 6 grid of 36 frames, played at 24 frames a second, so each part lasts 1.5 seconds.</p>
+<pre><code class="language-gdscript">extends Sprite2D
+
+signal removed
+
+@export var start_sheet: Texture2D
+@export var loop_sheet: Texture2D
+@export var end_sheet: Texture2D
+@export var columns := 6
+@export var rows := 6
+@export var fps := 24.0
+
+enum Phase { OFF, START, LOOP, END }
+
+var _phase := Phase.OFF
+var _time := 0.0
+var _ending := false
+
+
+func _ready() -&gt; void:
+    hframes = columns
+    vframes = rows
+    visible = false
+
+
+func apply() -&gt; void:
+    _ending = false
+    _play(Phase.START, start_sheet)
+
+
+func remove() -&gt; void:
+    if _phase != Phase.OFF:
+        _ending = true    # the end begins when the current sheet reaches its last frame
+
+
+func _play(phase: Phase, sheet: Texture2D) -&gt; void:
+    _phase = phase
+    _time = 0.0
+    texture = sheet
+    frame = 0
+    visible = true
+
+
+func _process(delta: float) -&gt; void:
+    if _phase == Phase.OFF:
+        return
+    _time += delta * fps
+    var total := columns * rows
+    if _time &lt; total:
+        frame = int(_time)
+        return
+    if _phase == Phase.END:
+        _phase = Phase.OFF
+        visible = false
+        removed.emit()
+    elif _ending:
+        _play(Phase.END, end_sheet)
+    elif _phase == Phase.START:
+        _play(Phase.LOOP, loop_sheet)
+    else:
+        _time = fmod(_time, float(total))
+        frame = int(_time)
+</code></pre>
+<p>Use it from the character:</p>
+<pre><code class="language-gdscript">$Burn.apply()                 # the hit lands: start, then the loop
+await get_tree().create_timer(4.0).timeout
+$Burn.remove()                # the loop finishes its turn, then the end plays
+await $Burn.removed           # the effect is gone
+</code></pre>
+<p>Notes from using this in practice:</p>
+<ul>
+<li>Those four lines are for one hit at a time. <code>removed</code> is emitted only when the end sheet finishes: <code>remove()</code> on a state that is already off emits nothing, and an <code>await $Burn.removed</code> after it never returns. If the state can be applied again while it runs, keep one <code>Timer</code> in the character and restart it on each hit, in place of one <code>await</code> per hit.</li>
+<li><code>remove()</code> does not cut the loop where it is. It waits for the last frame of the current sheet, so the end joins on without a jump. With 36 frames at 24 a second that wait is 1.5 seconds at most; make the sheets shorter if your game needs a faster exit.</li>
+<li>A state removed while its start still plays goes from the start to the end and skips the loop.</li>
+<li><code>apply()</code> during the end starts the state again from its first frame, and the earlier <code>remove()</code> is forgotten.</li>
+<li>The effect follows the character because the sprite is its child. To draw it in front, place the node below the character's own sprite in the scene tree, or give it a higher <code>z_index</code>.</li>
+<li>One node per state. A character that burns and is stunned at once has two of these sprites, each with its own sheets.</li>
+<li>For a game logic that ticks damage while the state lasts, keep that in the character and call <code>apply()</code> and <code>remove()</code> from it. The sprite only draws.</li>
+<li>The first notes of the flipbook guide apply here too: normal alpha blending, and <code>texture_filter</code> set to Nearest for pixel art sheets.</li>
+</ul>
+<h2>With Cartoon Status Effect VFX Flipbooks</h2>
+<p>Cartoon Status Effect VFX Flipbooks by Dimension Almios is 21 states for a character (burn, poison, freeze, stun, sleep, shield, stat up and more), each one drawn as three sheets: a start, a loop and an end. 36 frames in a 6 x 6 grid, 256 px a frame, with 512 px sheets for close-ups, flat or with a soft halo, plus 15 icons for a status bar.</p>
+<p>Its <code>godot/flipbook_status.gd</code> script plays a whole state by name, and a gallery scene shows the 21 of them. The sheets also come as RPG Maker MV and MZ animations and as transparent WebM. Godot 4.3 and newer.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-status-flipbooks">See it on itch.io</a></p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to show a status effect on a character in Godot 4 (burn, freeze, stun)", "description": "Give the effect three parts: a start that plays once when the state is applied, a loop that repeats while it lasts, and an end that plays once when it is removed.", "url": "https://dimensionalmios.com/guides/godot-4-status-effect-start-loop-end/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-heat-haze-shader/index.html">How to make a heat haze shader in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li><li><a href="../godot-4-ui-sounds-every-button/index.html">How to play a sound on every button in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>
