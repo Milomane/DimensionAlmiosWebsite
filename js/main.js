@@ -1,5 +1,5 @@
 /* =========================================================
-   FLORENTIN ROBERGE — Main JS
+   FLORENTIN ROBERGE · Main JS
    i18n · theme toggle · mobile nav · modal gallery
    ========================================================= */
 
@@ -16,14 +16,14 @@ const i18n = {
 
     hero_eyebrow:    "Game Developer",
     hero_subtitle:   "Développeur Gameplay Unity / Godot / C#",
-    hero_desc:       "6 ans d'expérience · Mobile · VR · Multijoueur · Modding · Outils",
+    hero_desc:       "6+ ans d'expérience · Mobile · VR · Multijoueur · Shaders · Modding · Outils",
     hero_cta_portfolio: "Voir le Portfolio",
     hero_cta_cv:     "Télécharger le CV",
     hero_cta_contact:"Contact",
 
     about_title:     "À propos",
-    about_p1:        "Développeur Unity / C# depuis plus de 6 ans, je travaille sur des jeux vidéo en tous genre, des jeux mobiles AAA à la VR en passant par le multijoueur et les prototypes techniques. Chaque projet m'a appris quelque chose de différent et m'a fais explorer de nouvelles techniques, et c'est exactement ça qui me motive.",
-    about_p2:        "Je suis polyvalent : gameplay, intégration graphique, création d'outils, optimisation mobile... J'aime résoudre des problèmes concrets et construire des systèmes solides. J'enseigne aussi la programmation et le game design à des jeunes chez Studio XP cette expérience m'a appris à expliquer clairement certain concept technique ainsie qu'a choisir les concept plus simple et fonctionnel en fonction des besoins, une habitude que j'applique maintenant en échange d'équipe.",
+    about_p1:        "Développeur Unity / C# depuis plus de 6 ans, je travaille sur des jeux vidéo en tous genres, des jeux mobiles AAA à la VR en passant par le multijoueur et les prototypes techniques. Chaque projet m'a appris quelque chose de différent et m'a fait explorer de nouvelles techniques, et c'est exactement ça qui me motive.",
+    about_p2:        "Je suis polyvalent : gameplay, intégration graphique, création d'outils, optimisation mobile, shaders temps réel... J'aime résoudre des problèmes concrets et construire des systèmes solides. J'ai aussi dirigé une équipe de 9 personnes comme chef de projet, et j'enseigne la programmation et le game design à des jeunes chez Studio XP. Cette expérience m'a appris à expliquer clairement un concept technique et à choisir la solution la plus simple qui répond au besoin.",
     about_p3:        "Passionné de jeux vidéo, de musique electro et d'animés, de modding et streaming, j'ai toujours un projet personnel qui tourne en arrière plan.",
     about_stat1_title: "6+ ans",
     about_stat1_desc:  "d'expérience Unity",
@@ -59,7 +59,7 @@ const i18n = {
     exp2_role:       "Développeur Unity 3D / Tech Artist · Heroes of Mavia",
     exp2_desc:       "Développement de fonctionnalités gameplay et d'effets visuels (VFX), intégration graphique, et création d'outils sur mesure pour les workflows artistes et développeurs. Optimisation de la production au sein d'une équipe internationale.",
     exp2_highlight:  "Gameplay · VFX · Intégration graphique · Outils custom · Équipe internationale",
-    exp3_role:       "Formateur — initiation au développement de jeux",
+    exp3_role:       "Formateur, initiation au développement de jeux",
     exp3_desc:       "Initiation des jeunes aux fondamentaux de la création de jeux vidéo, de la logique et des logiciels de développement (Construct, Godot, Minecraft). Intervention chez Sercel pour une semaine d'innovation Unity.",
     exp4_role:       "Développeur Unity 3D · Lead développeur · Enigmagic",
     exp4_desc:       "Projet en collaboration entre E-Artsup et Cyberith, 9 mois à temps plein. Supervision d'une équipe de 9 développeurs et artistes. Chef de projet et lead développeur, avec un focus sur les sorts et les interactions du joueur. Compatible avec le walker VR Virtualizer 2 de Cyberith.",
@@ -67,8 +67,19 @@ const i18n = {
     exp5_role:       "Level design & modding · Meccha Chameleon",
     exp5_company:    "Projet personnel · Steam Workshop",
     exp5_desc:       "Conception et publication de maps pour Meccha Chameleon sous Unreal Engine : recréations de zones emblématiques de Zelda (Clock Town, Kakariko Village, Kokiri Forest) adaptées en terrains de jeu pour un hide & seek multijoueur. Systèmes modulaires d'activation de zones, musique paramétrable et sauvegarde des réglages, optimisation et correction des collisions au fil des retours de la communauté.",
-    exp5_highlight:  "1,1 M+ d'abonnements cumulés · 2 000+ évaluations · 4 maps publiées · Retours communauté",
+    exp5_highlight:  "1,3 M+ d'abonnements cumulés · 2 400+ évaluations · 4 maps publiées · Retours communauté",
     exp5_link:       "→ Voir les mods",
+    exp7_role:       "Développeur créatif · WebGL2 / GLSL",
+    exp7_company:    "Freelance · Client du secteur musical",
+    exp7_desc:       "Page web générative qui calcule des visuels volumétriques procéduraux, pilotés par une image ou par le son, avec export image et vidéo en boucle. Une seconde mission a porté sur l'optimisation GPU du rendu 4K et l'export du shader vers Resolume et Synesthesia.",
+    exp7_highlight:  "Shaders procéduraux · Rendu 4K 4 à 16 fois plus rapide selon la scène · 2 missions",
+    exp8_role:       "Packs Godot 4 · Dimension Almios",
+    exp8_company:    "Projet personnel · itch.io",
+    exp8_desc:       "Conception et publication de shaders, d'effets visuels 2D et d'outils pour Godot 4, gratuits et payants, accompagnés d'une documentation et de guides techniques en anglais.",
+    exp8_link:       "→ Voir les packs",
+    exp8_guides:     "→ Lire les guides",
+    godot_title:     "Packs Godot 4",
+    godot_short:     "Shaders, VFX 2D et outils publiés sur itch.io",
     exp_see_project: "→ Voir le projet",
     edu_degree:      "Bachelor Game & Creative Coding",
     edu_desc:        "Spécialisation en développement de jeux vidéo avec Unity et C#. Game design, level design, UI/UX. Projets en équipe, dont 2 en tant que chef de projet.",
@@ -101,7 +112,7 @@ const i18n = {
 
     mod_eyebrow:     "Modding · Unreal Engine",
     mod_title:       "Mes mods Meccha Chameleon",
-    mod_sub:         "Recréations de zones cultes de Zelda en maps jouables, publiées sur le Steam Workshop, plus d'un million de téléchargements cumulés.",
+    mod_sub:         "Recréations de zones cultes de Zelda en maps jouables, publiées sur le Steam Workshop, plus de 1,3 million d'abonnements cumulés.",
     mod_stat_subs:   "abonnements cumulés",
     mod_stat_ratings:"évaluations Steam",
     mod_stat_score:  "note sur chaque map",
@@ -121,12 +132,12 @@ const i18n = {
     contact_phone:    "Téléphone",
     contact_cv:       "Télécharger le CV",
     contact_available:"Disponible",
-    contact_location: "Basé à Vallet, Loire-Atlantique (44) · Remote OK",
+    contact_location: "Basé à Boussay, Loire-Atlantique (44) · Télétravail",
     contact_cta:      "M'écrire un email",
     footer_made:      "Fait avec passion",
 
     pf_title:          "Portfolio",
-    pf_sub:            "Tous mes projets — jeux, prototypes, expériences techniques",
+    pf_sub:            "Tous mes projets : jeux, prototypes, expériences techniques",
     pf_filter_all:     "Tout",
     pf_filter_pro:     "Professionnel",
     pf_filter_unity:   "Unity",
@@ -169,14 +180,14 @@ const i18n = {
     vfx_firefly:       "Luciole",
 
     tooltip_unity:     "6+ ans · Moteur principal · Gameplay, VFX, tools, mobile, VR, multijoueur",
-    tooltip_ue:        "Level design & modding · Maps Meccha Chameleon (1,1 M+ d'abonnements) · City Destroyer (Chaos System)",
-    tooltip_godot:     "Développement gameplay · Projets personnels · Enseignement chez Studio XP (GDScript)",
+    tooltip_ue:        "Level design & modding · Maps Meccha Chameleon (1,3 M+ d'abonnements) · City Destroyer (Chaos System)",
+    tooltip_godot:     "Développement gameplay · 30+ packs et outils publiés sur itch.io · Enseignement chez Studio XP (GDScript)",
     tooltip_construct: "Utilisé en enseignement · Studio XP",
     tooltip_csharp:    "Expert · Langage principal sur tous mes projets Unity",
     tooltip_python:    "Intermédiaire · Outils, pipelines IA, bots Discord",
     tooltip_lua:       "Modding Minecraft · NeoForge / KubeJS",
-    tooltip_gdscript:  "GDScript · Projets personnels sous Godot · Enseignement chez Studio XP",
-    tooltip_hlsl:      "Custom shaders, VFX, renderer features sous URP",
+    tooltip_gdscript:  "GDScript · Packs publiés sur itch.io · Projets personnels · Enseignement chez Studio XP",
+    tooltip_hlsl:      "Custom shaders, VFX, renderer features sous URP · GLSL sous WebGL2",
   },
 
   en: {
@@ -188,15 +199,15 @@ const i18n = {
 
     hero_eyebrow:    "Game Developer",
     hero_subtitle:   "Unity / Godot / C# Gameplay Developer",
-    hero_desc:       "6 years experience · Mobile · VR · Multiplayer · Modding · Tools",
+    hero_desc:       "6+ years experience · Mobile · VR · Multiplayer · Shaders · Modding · Tools",
     hero_cta_portfolio: "View Portfolio",
     hero_cta_cv:     "Download CV",
     hero_cta_contact:"Contact",
 
     about_title:     "About",
-    about_p1:        "I've been a Unity / C# developer for over 6 years, working across all kinds of video games — from AAA mobile to VR, multiplayer and technical prototypes. Every project has taught me something different and pushed me to explore new techniques, and that's exactly what keeps me going.",
-    about_p2:        "I'm versatile: gameplay, graphical integration, tool development, mobile optimization... I enjoy solving concrete problems and building solid systems. I also teach programming and game design to young people at Studio XP — that experience has taught me to explain technical concepts clearly and to pick simpler, more practical solutions based on actual needs, a habit I now apply in team discussions.",
-    about_p3:        "Into video games, electronic music, anime, modding and streaming — there's always a personal project running in the background.",
+    about_p1:        "I've been a Unity / C# developer for over 6 years, working across all kinds of video games, from AAA mobile to VR, multiplayer and technical prototypes. Every project has taught me something different and pushed me to explore new techniques, and that's exactly what keeps me going.",
+    about_p2:        "I'm versatile: gameplay, graphical integration, tool development, mobile optimization, real-time shaders... I enjoy solving concrete problems and building solid systems. I have also led a team of 9 as project manager, and I teach programming and game design to young people at Studio XP. That experience has taught me to explain technical concepts clearly and to pick the simplest solution that meets the need.",
+    about_p3:        "Into video games, electronic music, anime, modding and streaming. There's always a personal project running in the background.",
     about_stat1_title: "6+ years",
     about_stat1_desc:  "Unity experience",
     about_stat2_title: "International",
@@ -231,7 +242,7 @@ const i18n = {
     exp2_role:       "Unity 3D Developer / Tech Artist · Heroes of Mavia",
     exp2_desc:       "Gameplay feature and visual effects (VFX) development, graphical integration, and custom tool creation for artist and developer workflows. Optimized production within an international team.",
     exp2_highlight:  "Gameplay · VFX · Graphical integration · Custom tools · International team",
-    exp3_role:       "Instructor — game development fundamentals",
+    exp3_role:       "Instructor, game development fundamentals",
     exp3_desc:       "Teaching young people the fundamentals of game creation, logic, and development tools (Construct, Godot, Minecraft). Ran a Unity innovation week at Sercel.",
     exp4_role:       "Unity 3D Developer · Lead Developer · Enigmagic",
     exp4_desc:       "Collaborative project between E-Artsup and Cyberith, 9 months full-time. Supervised a team of 9 developers and artists. Project manager and lead developer, focused on spells and player interactions. Compatible with the Virtualizer 2 VR walker by Cyberith.",
@@ -239,8 +250,19 @@ const i18n = {
     exp5_role:       "Level design & modding · Meccha Chameleon",
     exp5_company:    "Personal project · Steam Workshop",
     exp5_desc:       "Designing and publishing maps for Meccha Chameleon in Unreal Engine: recreations of iconic Zelda areas (Clock Town, Kakariko Village, Kokiri Forest) adapted into playgrounds for multiplayer hide & seek. Modular area toggling systems, configurable music with saved settings, optimization and collision fixes driven by community feedback.",
-    exp5_highlight:  "1.1M+ cumulative subscribers · 2,000+ ratings · 4 published maps · Community feedback",
+    exp5_highlight:  "1.3M+ cumulative subscribers · 2,400+ ratings · 4 published maps · Community feedback",
     exp5_link:       "→ See the mods",
+    exp7_role:       "Creative Developer · WebGL2 / GLSL",
+    exp7_company:    "Freelance · Client in the music industry",
+    exp7_desc:       "Generative web page that computes procedural volumetric visuals driven by an image or by sound, with still image and looping video export. A second mission covered GPU optimization of the 4K rendering and shader export to Resolume and Synesthesia.",
+    exp7_highlight:  "Procedural shaders · 4K rendering 4 to 16 times faster depending on the scene · 2 missions",
+    exp8_role:       "Godot 4 packs · Dimension Almios",
+    exp8_company:    "Personal project · itch.io",
+    exp8_desc:       "Design and release of shaders, 2D visual effects and tools for Godot 4, free and paid, with documentation and technical guides in English.",
+    exp8_link:       "→ See the packs",
+    exp8_guides:     "→ Read the guides",
+    godot_title:     "Godot 4 packs",
+    godot_short:     "Shaders, 2D VFX and tools published on itch.io",
     exp_see_project: "→ See project",
     edu_degree:      "Bachelor in Game & Creative Coding",
     edu_desc:        "Specialization in game development with Unity and C#. Game design, level design, UI/UX. Team projects, 2 as project manager.",
@@ -273,7 +295,7 @@ const i18n = {
 
     mod_eyebrow:     "Modding · Unreal Engine",
     mod_title:       "My Meccha Chameleon mods",
-    mod_sub:         "Recreations of iconic Zelda areas as playable maps, published on the Steam Workshop, over a million cumulative downloads.",
+    mod_sub:         "Recreations of iconic Zelda areas as playable maps, published on the Steam Workshop, over 1.3 million cumulative subscriptions.",
     mod_stat_subs:   "cumulative subscribers",
     mod_stat_ratings:"Steam ratings",
     mod_stat_score:  "rating on every map",
@@ -293,12 +315,12 @@ const i18n = {
     contact_phone:    "Phone",
     contact_cv:       "Download CV",
     contact_available:"Available",
-    contact_location: "Based in Vallet, Loire-Atlantique (44) · Remote OK",
+    contact_location: "Based in Boussay, Loire-Atlantique (44), France · Remote",
     contact_cta:      "Send an email",
     footer_made:      "Made with passion",
 
     pf_title:          "Portfolio",
-    pf_sub:            "All projects — games, prototypes, technical experiments",
+    pf_sub:            "All projects: games, prototypes, technical experiments",
     pf_filter_all:     "All",
     pf_filter_pro:     "Professional",
     pf_filter_unity:   "Unity",
@@ -341,14 +363,14 @@ const i18n = {
     vfx_firefly:       "Firefly",
 
     tooltip_unity:     "6+ years · Main engine · Gameplay, VFX, tools, mobile, VR, multiplayer",
-    tooltip_ue:        "Level design & modding · Meccha Chameleon maps (1.1M+ subscribers) · City Destroyer (Chaos System)",
-    tooltip_godot:     "Gameplay development · Personal projects · Teaching at Studio XP (GDScript)",
+    tooltip_ue:        "Level design & modding · Meccha Chameleon maps (1.3M+ subscribers) · City Destroyer (Chaos System)",
+    tooltip_godot:     "Gameplay development · 30+ packs and tools published on itch.io · Teaching at Studio XP (GDScript)",
     tooltip_construct: "Used for teaching · Studio XP",
     tooltip_csharp:    "Expert · Primary language across all my Unity projects",
     tooltip_python:    "Intermediate · Tools, AI pipelines, Discord bots",
     tooltip_lua:       "Minecraft modding · NeoForge / KubeJS",
-    tooltip_gdscript:  "GDScript · Personal Godot projects · Teaching at Studio XP",
-    tooltip_hlsl:      "Custom shaders, VFX, renderer features under URP",
+    tooltip_gdscript:  "GDScript · Packs published on itch.io · Personal projects · Teaching at Studio XP",
+    tooltip_hlsl:      "Custom shaders, VFX, renderer features under URP · GLSL with WebGL2",
   }
 };
 
@@ -356,7 +378,7 @@ const i18n = {
 const projects = {
   mobile3d: {
     title: { fr: "Jeu Mobile 3D en ligne", en: "3D Online Mobile Game" },
-    year: "2025–2026",
+    year: "2025 - 2026",
     type: { fr: "Professionnel", en: "Professional" },
     tags: ["Unity", "Mobile", "3D", { fr: "Multijoueur", en: "Multiplayer" }, "PurrNet", "Party Game"],
     categories: ["pro", "unity"],
@@ -378,12 +400,12 @@ const projects = {
     tags: ["Unreal Engine", "Level Design", "Modding", "Steam Workshop", "Zelda", "Solo"],
     categories: ["unreal", "modding"],
     desc: {
-      fr: "Recréations de zones emblématiques de Zelda en maps jouables pour Meccha Chameleon, un hide & seek multijoueur sous Unreal Engine. Clock Town (Majora's Mask), Kakariko Village et Kokiri Forest (Ocarina of Time) ont été adaptées en terrains de jeu : le level design d'origine devient un espace pensé pour la cachette et la poursuite. Publiées sur le Steam Workshop, ces maps totalisent plus d'1,1 million d'abonnements cumulés et plus de 2 000 évaluations.",
-      en: "Recreations of iconic Zelda areas as playable maps for Meccha Chameleon, a multiplayer hide & seek game built in Unreal Engine. Clock Town (Majora's Mask), Kakariko Village and Kokiri Forest (Ocarina of Time) were adapted into playgrounds: the original level design becomes a space built for hiding and chasing. Published on the Steam Workshop, these maps total over 1.1 million cumulative subscribers and 2,000+ ratings."
+      fr: "Recréations de zones emblématiques de Zelda en maps jouables pour Meccha Chameleon, un hide & seek multijoueur sous Unreal Engine. Clock Town (Majora's Mask), Kakariko Village et Kokiri Forest (Ocarina of Time) ont été adaptées en terrains de jeu : le level design d'origine devient un espace pensé pour la cachette et la poursuite. Publiées sur le Steam Workshop, ces maps totalisent plus de 1,3 million d'abonnements cumulés et plus de 2 400 évaluations.",
+      en: "Recreations of iconic Zelda areas as playable maps for Meccha Chameleon, a multiplayer hide & seek game built in Unreal Engine. Clock Town (Majora's Mask), Kakariko Village and Kokiri Forest (Ocarina of Time) were adapted into playgrounds: the original level design becomes a space built for hiding and chasing. Published on the Steam Workshop, these maps total over 1.3 million cumulative subscribers and 2,400+ ratings."
     },
     bullets: {
       fr: [
-        "1,1 M+ d'abonnements cumulés · 2 000+ évaluations Steam",
+        "1,3 M+ d'abonnements cumulés · 2 400+ évaluations Steam",
         "4 maps publiées, notées 4 à 5 étoiles sur 5",
         "Adaptation du level design original en terrain de hide & seek",
         "Système modulaire d'activation / désactivation de zones",
@@ -391,7 +413,7 @@ const projects = {
         "Optimisation et correction des collisions suite aux retours communauté"
       ],
       en: [
-        "1.1M+ cumulative subscribers · 2,000+ Steam ratings",
+        "1.3M+ cumulative subscribers · 2,400+ Steam ratings",
         "4 published maps, rated 4 to 5 stars out of 5",
         "Original level design adapted into a hide & seek playground",
         "Modular system to toggle areas on and off",
@@ -415,9 +437,29 @@ const projects = {
       { label: "Workshop",         url: "https://steamcommunity.com/id/Milomane/myworkshopfiles/?appid=4704690" }
     ]
   },
+  godotpacks: {
+    title: { fr: "Packs Godot 4", en: "Godot 4 packs" },
+    year: "2026",
+    type: { fr: "Personnel", en: "Personal" },
+    tags: ["Godot 4", "GDScript", "Shaders", "VFX", { fr: "Outils", en: "Tools" }, "itch.io"],
+    categories: ["godot"],
+    desc: {
+      fr: "Shaders, effets visuels 2D et outils pour Godot 4, publiés sous mon nom commercial Dimension Almios. Plus de 30 packs et outils, gratuits et payants, accompagnés d'une documentation et de guides techniques en anglais.",
+      en: "Shaders, 2D visual effects and tools for Godot 4, published under my trade name Dimension Almios. More than 30 packs and tools, free and paid, with documentation and technical guides in English."
+    },
+    bullets: {
+      fr: ["Shaders : eau et liquides, aura, écrans rétro, transitions", "Game feel : hitstop, screen shake, effets d'impact", "Effets procéduraux : éclairs, cercles magiques, cordes et tissus", "Documentation et guides avec scripts prêts à coller"],
+      en: ["Shaders: water and liquids, aura, retro screens, transitions", "Game feel: hitstop, screen shake, impact effects", "Procedural effects: lightning, magic circles, ropes and cloth", "Documentation and guides with ready-to-paste scripts"]
+    },
+    images: ["/assets/GodotPacks/almios-collection.webp"],
+    links: [
+      { label: "itch.io", url: "https://dimensionalmios.itch.io" },
+      { label: { fr: "Guides (en anglais)", en: "Guides" }, url: "https://dimensionalmios.com/guides/" }
+    ]
+  },
   mavia: {
     title: "Heroes of Mavia",
-    year: "2022–2024",
+    year: "2022 - 2024",
     type: { fr: "Professionnel", en: "Professional" },
     tags: ["Unity", "Mobile", "3D", "AAA", "Gameplay", "VFX", "Tools", "C#", "International"],
     categories: ["pro", "unity"],
@@ -442,7 +484,7 @@ const projects = {
   },
   enigmagic: {
     title: "Enigmagic",
-    year: "2021–2022",
+    year: "2021 - 2022",
     type: { fr: "Professionnel", en: "Professional" },
     tags: ["Unity", "VR", "3D", "C#", "Lead Dev", "Cyberith"],
     categories: ["pro", "unity", "vr"],
@@ -623,7 +665,7 @@ const projects = {
   },
   komrog: {
     title: "KOMROG",
-    year: "2019–2020",
+    year: "2019 - 2020",
     type: { fr: "Étudiant", en: "Student" },
     tags: ["Unity", "C#", "Roguelike", "2D", "Dungeon"],
     categories: ["unity"],
@@ -646,7 +688,7 @@ const projects = {
   },
   tron: {
     title: "Projet Tron",
-    year: "2020–2021",
+    year: "2020 - 2021",
     type: { fr: "Étudiant", en: "Student" },
     tags: ["Unity", "C#", { fr: "Multijoueur", en: "Multiplayer" }, "3D", "Versus"],
     categories: ["unity"],
@@ -716,6 +758,9 @@ function applyLang(lang) {
   });
   const btn = document.getElementById('lang-btn');
   if (btn) btn.textContent = lang === 'fr' ? 'EN' : 'FR';
+  document.querySelectorAll('[data-cv]').forEach(a => {
+    a.href = `/assets/cv/CV-Florentin-Roberge-${lang.toUpperCase()}.pdf`;
+  });
   /* Number formatting and the "updated X ago" stamp are locale-dependent,
      and the loop above just reset the stamp to its plain label. */
   renderSteamStats();
