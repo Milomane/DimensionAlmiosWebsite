@@ -1,9 +1,9 @@
 {
-  "updated": "2026-12-24T04:48:46.002Z",
+  "updated": "2026-12-24T13:12:05.405Z",
   "totals": {
-    "subscriptions": 1317079,
-    "lifetime": 1400271,
-    "views": 1354274,
+    "subscriptions": 1317060,
+    "lifetime": 1400293,
+    "views": 1354292,
     "favorited": 2617,
     "maps": 4
   },
@@ -11,25 +11,25 @@
     "clocktown": {
       "id": "3759263940",
       "title": "Majora's Mask - ClockTown",
-      "subscriptions": 588721,
-      "lifetime": 620543,
-      "views": 628256,
+      "subscriptions": 588722,
+      "lifetime": 620558,
+      "views": 628269,
       "favorited": 1205,
       "stale": false
     },
     "kakariko": {
       "id": "3750985352",
       "title": "Ocarina of Time - Kakariko Village",
-      "subscriptions": 316593,
-      "lifetime": 336501,
-      "views": 305975,
+      "subscriptions": 316585,
+      "lifetime": 336505,
+      "views": 305977,
       "favorited": 557,
       "stale": false
     },
     "kokiri": {
       "id": "3764609424",
       "title": "Ocarina of Time - Kokiri Forest - [UDPATED]",
-      "subscriptions": 134579,
+      "subscriptions": 134575,
       "lifetime": 142571,
       "views": 151321,
       "favorited": 320,
@@ -38,9 +38,9 @@
     "kokiriOld": {
       "id": "3748754779",
       "title": "Ocarina of Time - Kokiri Forest - OLD",
-      "subscriptions": 277186,
-      "lifetime": 300656,
-      "views": 268722,
+      "subscriptions": 277178,
+      "lifetime": 300659,
+      "views": 268725,
       "favorited": 535,
       "stale": false
     }
