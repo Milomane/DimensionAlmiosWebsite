@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to use a GIF in Godot 4 | Dimension Almios docs</title><meta name="description" content="Godot 4 does not import GIF files: a GIF copied into the project does not become a texture."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-use-a-gif/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to use a GIF in Godot 4 | Dimension Almios docs"><meta property="og:description" content="Godot 4 does not import GIF files: a GIF copied into the project does not become a texture."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to use a GIF in Godot 4</h1>
+<p>Godot 4 does not import GIF files: a GIF copied into the project does not become a texture. Turn it into a sprite sheet, a PNG that holds every frame in a grid, and play that with a <code>Sprite2D</code> or an <code>AnimatedSprite2D</code>.</p>
+<h2>Turn the GIF into a sprite sheet</h2>
+<p>Open the <a href="https://dimensionalmios.github.io/flipbook-player/">Flipbook Player</a>, a free page that runs in your browser and uploads nothing.</p>
+<ol>
+<li>Drop the GIF on the preview. Its frames are laid out in one sheet and play at once, at the average speed of the GIF, rounded to a whole number of frames a second.</li>
+<li>Note the columns, the rows, the frame count and the FPS shown on the right.</li>
+<li>Open Export and press "Export sheet as PNG". Put the PNG in your Godot project.</li>
+</ol>
+<p>Animated PNG and animated WebP files work the same way. So do loose frames: select all the images together and drop them. They are placed in the order of their names, with <code>walk_2</code> before <code>walk_10</code>.</p>
+<p>Use a recent Chrome, Edge or Firefox: an older browser shows only the first frame of an animated file.</p>
+<h2>Play it with a Sprite2D</h2>
+<p>Attach this script to a <code>Sprite2D</code>, give it the PNG as its texture and fill in the numbers you noted. The last row of a sheet is often not full, so the script stops at the frame count, not at the last cell.</p>
+<pre><code class="language-gdscript">extends Sprite2D
+
+@export var columns := 6
+@export var rows := 6
+@export var frame_count := 36
+@export var fps := 12.0
+
+var _time := 0.0
+
+func _ready() -&gt; void:
+    hframes = columns
+    vframes = rows
+
+func _process(delta: float) -&gt; void:
+    _time = fmod(_time + delta * fps, float(frame_count))
+    frame = int(_time)
+</code></pre>
+<h2>Or with an AnimatedSprite2D</h2>
+<p>Add an <code>AnimatedSprite2D</code>, create a new <code>SpriteFrames</code> resource in its Sprite Frames property and open it. In the SpriteFrames panel, use the button that adds frames from a sprite sheet, pick the PNG, set the number of horizontal and vertical cells, select the frames and add them. Then set the speed of the animation in FPS and turn on Autoplay on Load.</p>
+<p>This is the better choice when a character has several animations to switch between. The Flipbook Player can also write this node's code for you, under "Use it in your engine".</p>
+<p>Notes from using this in practice:</p>
+<ul>
+<li>A GIF pixel is either opaque or fully transparent, so soft glows and smoke have hard edges. If you have the original frames as PNG files, build the sheet from those instead of from the GIF.</li>
+<li>A GIF holds 256 colours a frame at most. The sheet keeps what the GIF had, it cannot bring colours back.</li>
+<li>For pixel art, set the node's <code>texture_filter</code> to Nearest, or the sprite looks blurred when it is scaled up.</li>
+<li>A long GIF makes a big sheet: 100 frames of 480 x 270 px are a 4800 x 2700 texture, and mobile devices and the web often cannot show one above 4096 x 4096. For a film clip, a video in Ogg Theora format in a <code>VideoStreamPlayer</code> avoids one huge texture.</li>
+</ul>
+<h2>Effects that are sheets already</h2>
+<p>Cartoon VFX Flipbooks Lite by Dimension Almios has 6 free cartoon effects (fire, hit spark, smoke puff, shockwave, sparkle, energy ball) as sprite sheets with real transparency, 36 frames in a 6 x 6 grid.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-free-vfx-flipbooks-lite">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-free-vfx-flipbooks-lite/">Full documentation of the pack</a></p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to use a GIF in Godot 4", "description": "Godot 4 does not import GIF files: a GIF copied into the project does not become a texture.", "url": "https://dimensionalmios.com/guides/godot-4-use-a-gif/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-heat-haze-shader/index.html">How to make a heat haze shader in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-status-effect-start-loop-end/index.html">How to show a status effect on a character in Godot 4 (burn, freeze, stun)</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li><li><a href="../godot-4-ui-sounds-every-button/index.html">How to play a sound on every button in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>
