@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to load a scene in the background with a loading bar in Godot 4 | Dimension Almios docs</title><meta name="description" content="Call ResourceLoader.load_threaded_request(path) once, ask load_threaded_get_status() every frame, and when it answers THREAD_LOAD_LOADED, take the scene with..."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-background-loading-screen/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to load a scene in the background with a loading bar in Godot 4 | Dimension Almios docs"><meta property="og:description" content="Call ResourceLoader.load_threaded_request(path) once, ask load_threaded_get_status() every frame, and when it answers THREAD_LOAD_LOADED, take the scene with..."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to load a scene in the background with a loading bar in Godot 4</h1>
+<p>Call <code>ResourceLoader.load_threaded_request(path)</code> once, ask <code>load_threaded_get_status()</code> every frame, and when it answers <code>THREAD_LOAD_LOADED</code>, take the scene with <code>load_threaded_get()</code> and give it to <code>change_scene_to_packed()</code>. On desktop and mobile the game keeps drawing meanwhile, so a progress bar can move; a web export needs one more setting (below).</p>
+<p><code>change_scene_to_file()</code> does the same loading in one go on the main thread: with a heavy level, the game stops until it is done.</p>
+<p>Save this script, then register it in Project Settings, Globals, Autoload, with the name <code>Loader</code>. Call <code>Loader.open("res://level2.tscn")</code> from anywhere.</p>
+<pre><code class="language-gdscript">extends CanvasLayer
+
+var _back := ColorRect.new()
+var _bar := ProgressBar.new()
+var _busy := false
+
+func _ready() -&gt; void:
+    layer = 100
+    visible = false
+    process_mode = Node.PROCESS_MODE_ALWAYS
+    _back.color = Color.BLACK
+    _back.set_anchors_preset(Control.PRESET_FULL_RECT)
+    add_child(_back)
+    _bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+    _bar.offset_left = -200.0
+    _bar.offset_right = 200.0
+    _bar.offset_top = -80.0
+    _bar.offset_bottom = -56.0
+    _bar.max_value = 1.0
+    add_child(_bar)
+
+func open(path: String) -&gt; void:
+    if _busy:
+        return
+    if not ResourceLoader.exists(path) or ResourceLoader.load_threaded_request(path) != OK:
+        push_error(&quot;Cannot load &quot; + path)
+        return
+    _busy = true
+    _bar.value = 0.0
+    visible = true
+    var progress := []
+    var status := ResourceLoader.load_threaded_get_status(path, progress)
+    while status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+        _bar.value = progress[0]
+        await get_tree().process_frame
+        status = ResourceLoader.load_threaded_get_status(path, progress)
+    if status == ResourceLoader.THREAD_LOAD_LOADED:
+        var scene: PackedScene = ResourceLoader.load_threaded_get(path)
+        get_tree().change_scene_to_packed(scene)
+        # the swap ends with the frame: let the new scene draw once before showing it
+        await get_tree().process_frame
+        await get_tree().process_frame
+    else:
+        # take the failed result too: left there, the same path fails again later
+        ResourceLoader.load_threaded_get(path)
+        push_error(&quot;Loading failed: &quot; + path)
+    visible = false
+    _busy = false
+</code></pre>
+<p>Points that cost time:</p>
+<ul>
+<li>The second argument of <code>load_threaded_get_status()</code> is an array that Godot fills: <code>progress[0]</code> goes from 0 to 1. It moves in steps, because it counts resources, not bytes: half of it comes from the files the scene depends on, as Godot finds them, half from the resources built into the scene. One huge file makes the bar wait, then jump, and the loaded status can come before the bar reaches 1: in our test with six heavy scenes, the last value read was 0.42 on Godot 4.7 and 0.5 on 4.3.</li>
+<li>Do not call <code>load_threaded_get()</code> before the status says loaded: it waits for the end of the load, and the freeze is back.</li>
+<li>Only the loading runs on the thread. Creating the nodes of the scene and running their <code>_ready()</code> still happens on the main thread, in one frame. If that part is slow, spread the work inside the level over several frames.</li>
+<li>The script is an autoload because the scene that starts the load is removed halfway.</li>
+<li>In a web export, Thread Support is off by default. The whole load then runs inside <code>load_threaded_request()</code>: the game freezes there and the bar does not move. Turn it on in the export preset (the server must then send the cross-origin isolation headers), or show the black screen and wait two frames before the request.</li>
+<li>A small level loads in a frame or two and the bar only flashes. Fade the screen first, or show the bar after a short wait.</li>
+</ul>
+<h2>With Scene Transition FX</h2>
+<p>Scene Transition FX by Dimension Almios does this behind its curtains. The load starts with the call, while an iris, a wipe or a spiral closes, and the curtain opens when the level is ready:</p>
+<p><code>Transition.change_scene_threaded("res://levels/level2.tscn", "circle_wipe", 0.5)</code></p>
+<p>A <code>loading(progress)</code> signal feeds a bar of your own. Tested on Godot 4.3 and 4.7.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-transition-fx">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-transition-fx/">Full documentation of the pack</a></p><p class="also">Also in the <a href="https://dimensionalmios.itch.io/almios-complete-collection">Almios Complete Collection</a>: all 15 paid Godot 4 packs in one purchase.</p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to load a scene in the background with a loading bar in Godot 4", "description": "Call ResourceLoader.load_threaded_request(path) once, ask load_threaded_get_status() every frame, and when it answers THREAD_LOAD_LOADED, take the scene with...", "url": "https://dimensionalmios.com/guides/godot-4-background-loading-screen/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-heat-haze-shader/index.html">How to make a heat haze shader in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-status-effect-start-loop-end/index.html">How to show a status effect on a character in Godot 4 (burn, freeze, stun)</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li><li><a href="../godot-4-ui-sounds-every-button/index.html">How to play a sound on every button in Godot 4</a></li><li><a href="../godot-4-use-a-gif/index.html">How to use a GIF in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>
