@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to play a sprite sheet effect (flipbook) in Unity | Dimension Almios docs</title><meta name="description" content="There are three ways to play an explosion or a spell drawn as a grid of frames: a Particle System with the Texture Sheet Animation module (no code, best for effects), an..."><link rel="canonical" href="https://dimensionalmios.com/guides/unity-play-sprite-sheet-effect/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to play a sprite sheet effect (flipbook) in Unity | Dimension Almios docs"><meta property="og:description" content="There are three ways to play an explosion or a spell drawn as a grid of frames: a Particle System with the Texture Sheet Animation module (no code, best for effects), an..."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to play a sprite sheet effect (flipbook) in Unity</h1>
+<p>There are three ways to play an explosion or a spell drawn as a grid of frames: a Particle System with the Texture Sheet Animation module (no code, best for effects), an Animation clip, or a short script that swaps sprites. The steps below use a sheet of 6 columns and 6 rows, 36 frames.</p>
+<h2>Import settings</h2>
+<ol>
+<li>Drop the PNG in your Assets folder and select it.</li>
+<li>Texture Type: Sprite (2D and UI). Sprite Mode: Multiple. Apply.</li>
+<li>Open the Sprite Editor, Slice, Type: Grid By Cell Count, Column 6, Row 6. Tick Keep Empty Rects if the sheet ends on a blank frame, or that frame is left out. Slice, then Apply.</li>
+<li>Check Max Size: a sheet larger than this value is scaled down on import. A 3072 px sheet needs 4096.</li>
+<li>Pixel art: Filter Mode Point (no filter) and Compression None. Smooth art: leave Bilinear.</li>
+</ol>
+<p>Unity numbers the sprites from the top left, row by row, which is the order most sheets use.</p>
+<h2>With a script</h2>
+<p>The script plays the frames once at 24 frames a second, then removes the object. Drag all 36 sprites on <code>Frames</code> (select them all, then drop them on the name of the list).</p>
+<pre><code class="language-csharp">using UnityEngine;
+
+[RequireComponent(typeof(SpriteRenderer))]
+public class FlipbookEffect : MonoBehaviour
+{
+    [SerializeField] Sprite[] frames;
+    [SerializeField] float framesPerSecond = 24f;
+    [SerializeField] bool loop;
+
+    SpriteRenderer spriteRenderer;
+    float time;
+
+    void Awake()
+    {
+        spriteRenderer = GetComponent&lt;SpriteRenderer&gt;();
+        if (frames.Length &gt; 0) spriteRenderer.sprite = frames[0];
+    }
+
+    void Update()
+    {
+        if (frames.Length == 0) return;
+        time += Time.deltaTime;
+        int index = Mathf.FloorToInt(time * framesPerSecond);
+        if (loop) index %= frames.Length;
+        else if (index &gt;= frames.Length)
+        {
+            Destroy(gameObject);
+            return;
+        }
+        spriteRenderer.sprite = frames[index];
+    }
+}
+</code></pre>
+<p>Make a prefab of it, then play the effect anywhere:</p>
+<pre><code class="language-csharp">Instantiate(hitEffectPrefab, hitPoint, Quaternion.identity);
+</code></pre>
+<h2>With a Particle System</h2>
+<ol>
+<li>Make a material with a particle shader (Universal Render Pipeline/Particles/Unlit in URP, Particles/Standard Unlit in the built-in pipeline) and give it the sheet as its texture. In URP, set Surface Type to Transparent and Blending Mode to Alpha; in the built-in shader, set Rendering Mode to Fade. The sheet does not need to be sliced for this.</li>
+<li>In the Particle System, Renderer module: use that material.</li>
+<li>Turn on Texture Sheet Animation: Mode Grid, Tiles X 6, Y 6, Animation Whole Sheet, Cycles 1.</li>
+<li>Start Lifetime: 1.5 seconds plays 36 frames at 24 frames a second. Start Speed: 0.</li>
+<li>For one effect per hit: Looping off, Emission Rate over Time 0, one Burst of 1.</li>
+</ol>
+<p>Now every particle plays the whole sheet over its life, and a Start Rotation between 0 and 360 makes repeated hits look different.</p>
+<p>Notes:</p>
+<ul>
+<li>Use alpha blending for drawn effects with an outline. Additive blending turns the dark outline invisible.</li>
+<li>The script above follows <code>Time.timeScale</code>: the effect freezes in a pause. Use <code>Time.unscaledDeltaTime</code> for an effect in a pause menu.</li>
+<li>Many effects at once: the Particle System is usually lighter than one GameObject per hit, or reuse the objects with a pool.</li>
+</ul>
+<h2>Free sheets to try it with</h2>
+<p>Cartoon VFX Flipbooks Lite by Dimension Almios has 6 effects (hit spark, smoke puff, shockwave, fire, sparkles, energy ball) as 36 frame sheets in a 6 x 6 grid, free for commercial games too. You can play each one in the browser first.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-free-vfx-flipbooks-lite">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-free-vfx-flipbooks-lite/">Full documentation of the pack</a></p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to play a sprite sheet effect (flipbook) in Unity", "description": "There are three ways to play an explosion or a spell drawn as a grid of frames: a Particle System with the Texture Sheet Animation module (no code, best for effects), an...", "url": "https://dimensionalmios.com/guides/unity-play-sprite-sheet-effect/", "inLanguage": "en", "about": "Game development", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>Guides for other engines</h2><ul><li><a href="../gamemaker-import-sprite-sheet-effect/index.html">How to import a sprite sheet effect in GameMaker</a></li><li><a href="../javascript-canvas-sprite-sheet-animation/index.html">How to play a sprite sheet animation in JavaScript (canvas)</a></li><li><a href="../rpg-maker-mz-sprite-sheet-animation/index.html">How to use a sprite sheet animation in RPG Maker MZ</a></li></ul><h2>Godot 4 guides</h2><ul><li><a href="../godot-4-background-loading-screen/index.html">How to load a scene in the background with a loading bar in Godot 4</a></li><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-heat-haze-shader/index.html">How to make a heat haze shader in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-status-effect-start-loop-end/index.html">How to show a status effect on a character in Godot 4 (burn, freeze, stun)</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li><li><a href="../godot-4-ui-sounds-every-button/index.html">How to play a sound on every button in Godot 4</a></li><li><a href="../godot-4-use-a-gif/index.html">How to use a GIF in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

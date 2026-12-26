@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to play a sprite sheet animation in JavaScript (canvas) | Dimension Almios docs</title><meta name="description" content="Load the sheet as an image, work out which frame to show from the time, and draw only that cell with the long form of drawImage(). No library needed."><link rel="canonical" href="https://dimensionalmios.com/guides/javascript-canvas-sprite-sheet-animation/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to play a sprite sheet animation in JavaScript (canvas) | Dimension Almios docs"><meta property="og:description" content="Load the sheet as an image, work out which frame to show from the time, and draw only that cell with the long form of drawImage(). No library needed."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to play a sprite sheet animation in JavaScript (canvas)</h1>
+<p>Load the sheet as an image, work out which frame to show from the time, and draw only that cell with the long form of <code>drawImage()</code>. No library needed. The example plays a sheet of 6 columns and 6 rows, 256 px a frame, at 24 frames a second.</p>
+<pre><code class="language-html">&lt;!DOCTYPE html&gt;
+&lt;canvas id=&quot;game&quot; width=&quot;640&quot; height=&quot;360&quot;&gt;&lt;/canvas&gt;
+&lt;script&gt;
+const canvas = document.getElementById(&quot;game&quot;);
+const ctx = canvas.getContext(&quot;2d&quot;);
+
+class Flipbook {
+  constructor(src, columns, rows, fps = 24, loop = false) {
+    this.image = new Image();
+    this.image.src = src;
+    this.columns = columns;
+    this.rows = rows;
+    this.fps = fps;
+    this.loop = loop;
+  }
+
+  // Draws the frame for &quot;age&quot; seconds, centred on x, y. Returns false once it is over.
+  draw(ctx, x, y, size, age) {
+    const count = this.columns * this.rows;
+    let frame = Math.floor(age * this.fps);
+    if (this.loop) frame %= count;
+    if (frame &gt;= count) return false;
+    if (!this.image.complete || !this.image.naturalWidth) return true;
+    const w = this.image.naturalWidth / this.columns;
+    const h = this.image.naturalHeight / this.rows;
+    const sx = (frame % this.columns) * w;
+    const sy = Math.floor(frame / this.columns) * h;
+    ctx.drawImage(this.image, sx, sy, w, h, x - size / 2, y - size / 2, size, size);
+    return true;
+  }
+}
+
+const spark = new Flipbook(&quot;hit_spark_fire.png&quot;, 6, 6);
+let effects = [];
+
+canvas.addEventListener(&quot;pointerdown&quot;, (e) =&gt; {
+  effects.push({ x: e.offsetX, y: e.offsetY, start: performance.now() });
+});
+
+function tick(now) {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  effects = effects.filter((fx) =&gt;
+    spark.draw(ctx, fx.x, fx.y, 192, Math.max(0, now - fx.start) / 1000));
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+&lt;/script&gt;
+</code></pre>
+<p>Save it next to the sheet, open it, and click on the canvas: each click plays the effect once.</p>
+<p>Notes from using this in practice:</p>
+<ul>
+<li>Count time, not frames. <code>requestAnimationFrame</code> runs at the refresh rate of the screen, so a 24 fps effect that moves one cell per call plays 2.5 times too fast at 60 Hz and 6 times too fast at 144 Hz.</li>
+<li>The <code>Math.max(0, ...)</code> matters: the time given to the callback can be a little earlier than <code>performance.now()</code> read in a click, and a negative frame would draw nothing.</li>
+<li>Pixel art: set <code>ctx.imageSmoothingEnabled = false</code>, and draw at a whole multiple of the frame size. Changing the size of the canvas resets that setting.</li>
+<li>One image serves any number of effects: only the start time differs.</li>
+<li>To rotate an effect, use <code>ctx.save()</code>, <code>ctx.translate(x, y)</code>, <code>ctx.rotate(angle)</code>, draw at 0, 0, then <code>ctx.restore()</code>.</li>
+</ul>
+<h2>In Phaser 3</h2>
+<p>Phaser cuts the sheet for you:</p>
+<pre><code class="language-js">// preload
+this.load.spritesheet(&quot;spark&quot;, &quot;hit_spark_fire.png&quot;, { frameWidth: 256, frameHeight: 256 });
+
+// create
+this.anims.create({ key: &quot;spark&quot;, frames: this.anims.generateFrameNumbers(&quot;spark&quot;), frameRate: 24 });
+
+// at the hit point
+const fx = this.add.sprite(x, y, &quot;spark&quot;).play(&quot;spark&quot;);
+fx.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () =&gt; fx.destroy());
+</code></pre>
+<h2>Free sheets to try it with</h2>
+<p>Cartoon VFX Flipbooks Lite by Dimension Almios has 6 effects (hit spark, smoke puff, shockwave, fire, sparkles, energy ball) as 36 frame sheets in a 6 x 6 grid, free for commercial games too. The page also has a player that shows each sheet in the browser.</p>
+<p><a class="btn" href="https://dimensionalmios.itch.io/almios-free-vfx-flipbooks-lite">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-free-vfx-flipbooks-lite/">Full documentation of the pack</a></p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to play a sprite sheet animation in JavaScript (canvas)", "description": "Load the sheet as an image, work out which frame to show from the time, and draw only that cell with the long form of drawImage(). No library needed.", "url": "https://dimensionalmios.com/guides/javascript-canvas-sprite-sheet-animation/", "inLanguage": "en", "about": "Game development", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>Guides for other engines</h2><ul><li><a href="../gamemaker-import-sprite-sheet-effect/index.html">How to import a sprite sheet effect in GameMaker</a></li><li><a href="../rpg-maker-mz-sprite-sheet-animation/index.html">How to use a sprite sheet animation in RPG Maker MZ</a></li><li><a href="../unity-play-sprite-sheet-effect/index.html">How to play a sprite sheet effect (flipbook) in Unity</a></li></ul><h2>Godot 4 guides</h2><ul><li><a href="../godot-4-background-loading-screen/index.html">How to load a scene in the background with a loading bar in Godot 4</a></li><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-heat-haze-shader/index.html">How to make a heat haze shader in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-status-effect-start-loop-end/index.html">How to show a status effect on a character in Godot 4 (burn, freeze, stun)</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li><li><a href="../godot-4-ui-sounds-every-button/index.html">How to play a sound on every button in Godot 4</a></li><li><a href="../godot-4-use-a-gif/index.html">How to use a GIF in Godot 4</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>

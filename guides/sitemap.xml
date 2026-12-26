@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 <url><loc>https://dimensionalmios.com/guides/</loc></url>
+<url><loc>https://dimensionalmios.com/guides/gamemaker-import-sprite-sheet-effect/</loc></url>
 <url><loc>https://dimensionalmios.com/guides/godot-4-background-loading-screen/</loc></url>
 <url><loc>https://dimensionalmios.com/guides/godot-4-camera-recoil/</loc></url>
 <url><loc>https://dimensionalmios.com/guides/godot-4-chain-lightning-2d/</loc></url>
@@ -27,4 +28,7 @@
 <url><loc>https://dimensionalmios.com/guides/godot-4-typewriter-text/</loc></url>
 <url><loc>https://dimensionalmios.com/guides/godot-4-ui-sounds-every-button/</loc></url>
 <url><loc>https://dimensionalmios.com/guides/godot-4-use-a-gif/</loc></url>
+<url><loc>https://dimensionalmios.com/guides/javascript-canvas-sprite-sheet-animation/</loc></url>
+<url><loc>https://dimensionalmios.com/guides/rpg-maker-mz-sprite-sheet-animation/</loc></url>
+<url><loc>https://dimensionalmios.com/guides/unity-play-sprite-sheet-effect/</loc></url>
 </urlset>
