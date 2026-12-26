@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to show where an attack will land in Godot 4 (telegraph zones) | Dimension Almios docs</title><meta name="description" content="Describe the danger zone as one polygon, draw that polygon with _draw(), and use the same polygon to decide who gets hit."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-attack-warning-zone/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to show where an attack will land in Godot 4 (telegraph zones) | Dimension Almios docs"><meta property="og:description" content="Describe the danger zone as one polygon, draw that polygon with _draw(), and use the same polygon to decide who gets hit."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to show where an attack will land in Godot 4 (telegraph zones)</h1>
+<p>Describe the danger zone as one polygon, draw that polygon with <code>_draw()</code>, and use the same polygon to decide who gets hit. The picture and the damage can then never disagree, which is what players notice first when a boss fight feels unfair.</p>
+<p>Save this as <code>attack_zone.gd</code>. It is a <code>Node2D</code> that makes a circle, a cone or a line, fills up from the attacker outwards, then tells the attacker that the blow lands.</p>
+<pre><code class="language-gdscript">class_name AttackZone
+extends Node2D
+
+signal ended(landed: bool)
+
+@export var color := Color(1.0, 0.25, 0.15)
+
+var _points := PackedVector2Array()
+var _fill := 0.0
+var _tween: Tween
+
+func _ready() -&gt; void:
+    hide()
+
+func set_circle(radius: float) -&gt; void:
+    _points.clear()
+    for i in 48:
+        _points.append(Vector2.from_angle(TAU * i / 48.0) * radius)
+
+# A slice that points to the right. Turn the node to aim it. For a full turn, use set_circle().
+func set_cone(radius: float, degrees: float) -&gt; void:
+    _points = PackedVector2Array([Vector2.ZERO])
+    var half := deg_to_rad(degrees) / 2.0
+    for i in 25:
+        _points.append(Vector2.from_angle(lerpf(-half, half, i / 24.0)) * radius)
+
+func set_line(length: float, width: float) -&gt; void:
+    var w := width / 2.0
+    _points = PackedVector2Array([Vector2(0, -w), Vector2(length, -w), Vector2(length, w), Vector2(0, w)])
+
+# Waits for the blow. Returns false when the warning was cancelled.
+func warn(seconds: float) -&gt; bool:
+    cancel()   # a new warning replaces the one still running
+    _set_fill(0.0)
+    show()
+    _tween = create_tween()
+    _tween.tween_method(_set_fill, 0.0, 1.0, seconds)
+    _tween.tween_callback(_end.bind(true))
+    return await ended
+
+func cancel() -&gt; void:
+    if _tween and _tween.is_running():
+        _tween.kill()
+        _end(false)
+
+func contains(global_point: Vector2) -&gt; bool:
+    return Geometry2D.is_point_in_polygon(to_local(global_point), _points)
+
+func _end(landed: bool) -&gt; void:
+    hide()
+    ended.emit(landed)
+
+func _set_fill(value: float) -&gt; void:
+    _fill = value
+    queue_redraw()
+
+func _draw() -&gt; void:
+    if _points.is_empty():
+        return
+    draw_colored_polygon(_points, Color(color, 0.2))
+    if _fill &gt; 0.01:
+        var filled := PackedVector2Array()
+        for p in _points:
+            filled.append(p * _fill)
+        draw_colored_polygon(filled, Color(color, 0.45))
+    var edge := _points.duplicate()
+    edge.append(_points[0])   # close the outline
+    draw_polyline(edge, color, 3.0)
+</code></pre>
+<p>The attacker uses it like this:</p>
+<pre><code class="language-gdscript">extends Node2D
+
+@onready var zone: AttackZone = $AttackZone
+@onready var player: Node2D = $&quot;../Player&quot;
+
+func slam() -&gt; void:
+    zone.set_cone(220.0, 80.0)
+    zone.look_at(player.global_position)
+    var landed := await zone.warn(0.9)
+    if landed and zone.contains(player.global_position):
+        print(&quot;hit&quot;)   # call your own damage function here
+
+func stun() -&gt; void:
+    zone.cancel()   # slam() goes on with landed at false: no blow
+</code></pre>
+<p>Notes:</p>
+<ul>
+<li>The aim is taken once, before the warning. If the zone kept following the player there would be nothing to dodge.</li>
+<li>Around 0.6 to 1.2 seconds is a good place to start for the warning. Shorten it for fast attacks and test it with somebody who does not know the fight.</li>
+<li><code>contains()</code> tests one point, so use the feet of the character. To be kinder to the player, make the drawn zone a little larger than the one you test, never the other way round.</li>
+<li>For a ground seen at an angle, put the zone under a plain <code>Node2D</code> whose <code>scale</code> is <code>Vector2(1, 0.5)</code>. <code>to_local()</code> takes the squash into account, so the hit test stays right.</li>
+<li>To draw it on the ground but under the characters, give the zone a <code>z_index</code> between the two.</li>
+<li><code>cancel()</code> answers the code that waits with <code>false</code>. Only killing the tween would leave <code>slam()</code> waiting for ever, because a killed tween never emits <code>finished</code>.</li>
+<li>Red is hard to tell from green for some players. The outline and the moving fill carry the message without the colour, so keep both.</li>
+</ul>
+<p>A ring with a safe middle needs two circles: the point must be inside the big one and outside the small one.</p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to show where an attack will land in Godot 4 (telegraph zones)", "description": "Describe the danger zone as one polygon, draw that polygon with _draw(), and use the same polygon to decide who gets hit.", "url": "https://dimensionalmios.com/guides/godot-4-attack-warning-zone/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-background-loading-screen/index.html">How to load a scene in the background with a loading bar in Godot 4</a></li><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-heat-haze-shader/index.html">How to make a heat haze shader in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-status-effect-start-loop-end/index.html">How to show a status effect on a character in Godot 4 (burn, freeze, stun)</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li><li><a href="../godot-4-ui-sounds-every-button/index.html">How to play a sound on every button in Godot 4</a></li><li><a href="../godot-4-use-a-gif/index.html">How to use a GIF in Godot 4</a></li></ul><h2>Guides for other engines</h2><ul><li><a href="../gamemaker-import-sprite-sheet-effect/index.html">How to import a sprite sheet effect in GameMaker</a></li><li><a href="../javascript-canvas-sprite-sheet-animation/index.html">How to play a sprite sheet animation in JavaScript (canvas)</a></li><li><a href="../rpg-maker-mz-sprite-sheet-animation/index.html">How to use a sprite sheet animation in RPG Maker MZ</a></li><li><a href="../unity-play-sprite-sheet-effect/index.html">How to play a sprite sheet effect (flipbook) in Unity</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>
