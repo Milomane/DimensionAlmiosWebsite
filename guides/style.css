@@ -22,6 +22,7 @@ hr{border:0;border-top:1px solid var(--line);margin:26px 0}
 .hero{display:grid;grid-template-columns:minmax(0,315px) 1fr;gap:22px;align-items:center;margin-bottom:8px}
 .hero img{width:100%;height:auto;border-radius:8px;border:1px solid var(--line);display:block}
 .btn{display:inline-block;background:var(--btn);color:#fff;font-weight:700;text-decoration:none;padding:10px 18px;border-radius:6px;margin:6px 10px 6px 0}
+.pack img{width:100%;max-width:400px;height:auto;border-radius:8px;border:1px solid var(--line);display:block}
 .btn:hover,.btn:focus{filter:brightness(1.12)}
 .tag{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border:1px solid var(--line);border-radius:999px;padding:2px 10px;color:var(--dim);margin-right:6px}
 .tag.free{color:#7fd48a;border-color:#2f5a3a}
