@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Godot 4.8: &quot;Child node disappeared while duplicating&quot;, and a copy without its scripts | Dimension Almios docs</title><meta name="description" content="In Godot 4.8, duplicate() on an instanced scene stops at the first child that was added by code without a name."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-duplicate-child-node-disappeared/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="Godot 4.8: &quot;Child node disappeared while duplicating&quot;, and a copy without its scripts | Dimension Almios docs"><meta property="og:description" content="In Godot 4.8, duplicate() on an instanced scene stops at the first child that was added by code without a name."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>Godot 4.8: "Child node disappeared while duplicating", and a copy without its scripts</h1>
+<p>In Godot 4.8, <code>duplicate()</code> on an instanced scene stops at the first child that was added by code without a name. The copy still has all its nodes, but from that child on, the nodes added by code come without their script and their properties, and the nodes of the scene lose what changed while the game ran. Give the child a readable name and the copy is whole again.</p>
+<p>The output shows:</p>
+<pre><code class="language-text">ERROR: Node not found: &quot;@Node2D@2&quot; (relative to &quot;Enemy&quot;).
+ERROR: Child node disappeared while duplicating.
+</code></pre>
+<h2>What happens</h2>
+<p>A node added by code with no name gets one from the engine, such as <code>@Node2D@2</code>. In the copy, that node is called <code>_Node2D_2</code>. To copy the scripts and the properties, 4.8 looks for each child in the copy by the name of the original, does not find <code>@Node2D@2</code>, and gives up on the rest of the list. Godot 4.7 does not lose anything in the same project.</p>
+<p>The usual case takes three things together:</p>
+<ul>
+<li>the node you duplicate is the root of an instanced scene (it comes from a <code>.tscn</code>);</li>
+<li>a node was added somewhere inside it by code, with <code>add_child()</code>;</li>
+<li>that node has a name that starts with <code>@</code>.</li>
+</ul>
+<p>The loss stays among the siblings: an unnamed node under <code>Hat</code> costs the scripts of the nodes after it under <code>Hat</code>, not of the rest of the scene.</p>
+<p>A node of the scene that your code renames gives the same error, whatever its new name: the copy is built from the scene file, where it still has the old one. For that case use fix 3.</p>
+<p>Here is the smallest case. <code>enemy.tscn</code> is any scene with a Node2D as its root:</p>
+<pre><code class="language-gdscript">extends Node2D
+
+func _ready() -&gt; void:
+    var enemy := preload(&quot;res://enemy.tscn&quot;).instantiate()
+    add_child(enemy)
+    enemy.add_child(Node2D.new())       # no name: @Node2D@2
+    var gun := Sprite2D.new()
+    gun.name = &quot;Gun&quot;
+    gun.modulate = Color.RED
+    enemy.add_child(gun)
+    var copy := enemy.duplicate()
+    print(copy.get_node(&quot;Gun&quot;).modulate)   # 4.7: red. 4.8: white, the property is lost
+</code></pre>
+<h2>Fix 1: a readable name</h2>
+<p>The second argument of <code>add_child()</code> asks for a readable name:</p>
+<pre><code class="language-gdscript">func add_part(enemy: Node, part: Node) -&gt; void:
+    enemy.add_child(part, true)
+</code></pre>
+<p>Setting <code>name</code> before <code>add_child()</code> works too, with one trap. When a sibling already has that name, <code>add_child(part)</code> gives the second one a name with <code>@</code> again, and the copy breaks again. With <code>true</code>, it becomes <code>Bar2</code>.</p>
+<h2>Fix 2: a node that names itself</h2>
+<p>For an addon, or any node class that other people add by code, let the node do it:</p>
+<pre><code class="language-gdscript">extends Node2D
+
+func _enter_tree() -&gt; void:
+    if String(name).begins_with(&quot;@&quot;):
+        name = &quot;HealthBar&quot;
+</code></pre>
+<p>A name set from inside the tree is made unique by the engine: the second one is <code>HealthBar2</code>. It works once the enemy is in the tree; an enemy duplicated before its own <code>add_child()</code> needs fix 1 or 3.</p>
+<h2>Fix 3: copy node by node</h2>
+<pre><code class="language-gdscript">func copy_of(enemy: Node) -&gt; Node:
+    return enemy.duplicate(Node.DUPLICATE_SIGNALS | Node.DUPLICATE_GROUPS | Node.DUPLICATE_SCRIPTS)
+</code></pre>
+<p>Without <code>DUPLICATE_USE_INSTANTIATION</code> the engine copies node by node and finds each child by its place. Use it when the unnamed nodes come from code you cannot change. It has a price: the nodes of the copy have no owner, so unique names such as <code>%Gun</code> find nothing in it. Use <code>get_node("Gun")</code> there.</p>
+<p>If you only need a fresh enemy and not a copy of this one, <code>instantiate()</code> on the scene avoids the question.</p>
+<h2>Internal children are safe</h2>
+<p>Nodes added with <code>INTERNAL_MODE_FRONT</code> or <code>INTERNAL_MODE_BACK</code> do not trigger the error, with or without a name. On 4.7 and 4.8 <code>duplicate()</code> does not copy them; the node has to make them again, usually in its <code>_ready()</code>.</p>
+<p>We tested each case above on Godot 4.8 and 4.7.</p>
+<h2>With Status Effects 3D</h2>
+<p>We met this while testing our packs on 4.8: a test that duplicates a character on fire failed there, and only there. Status Effects 3D by Dimension Almios puts burn, freeze, poison, stun and other states on any 3D character, one line of code for each.</p>
+<p class="pack"><a href="https://dimensionalmios.itch.io/almios-status-effects-3d"><img src="almios-status-effects-3d.jpg" width="630" height="500" loading="lazy" alt="Status Effects 3D"></a></p><p><a class="btn" href="https://dimensionalmios.itch.io/almios-status-effects-3d">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-status-effects-3d/">Full documentation of the pack</a></p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Godot 4.8: \"Child node disappeared while duplicating\", and a copy without its scripts", "description": "In Godot 4.8, duplicate() on an instanced scene stops at the first child that was added by code without a name.", "url": "https://dimensionalmios.com/guides/godot-4-duplicate-child-node-disappeared/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-attack-warning-zone/index.html">How to show where an attack will land in Godot 4 (telegraph zones)</a></li><li><a href="../godot-4-background-loading-screen/index.html">How to load a scene in the background with a loading bar in Godot 4</a></li><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-heat-haze-shader/index.html">How to make a heat haze shader in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-status-effect-start-loop-end/index.html">How to show a status effect on a character in Godot 4 (burn, freeze, stun)</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-sword-trail-3d/index.html">How to make a 3D sword trail in Godot 4.8 with Trail3D</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li><li><a href="../godot-4-ui-sounds-every-button/index.html">How to play a sound on every button in Godot 4</a></li><li><a href="../godot-4-use-a-gif/index.html">How to use a GIF in Godot 4</a></li><li><a href="../godot-4-web-export-get-rendering-device/index.html">Godot 4.8 web export: &quot;Static function get_rendering_device() not found in base GDScriptNativeClass&quot;</a></li></ul><h2>Guides for other engines</h2><ul><li><a href="../gamemaker-import-sprite-sheet-effect/index.html">How to import a sprite sheet effect in GameMaker</a></li><li><a href="../javascript-canvas-sprite-sheet-animation/index.html">How to play a sprite sheet animation in JavaScript (canvas)</a></li><li><a href="../rpg-maker-mz-sprite-sheet-animation/index.html">How to use a sprite sheet animation in RPG Maker MZ</a></li><li><a href="../unity-play-sprite-sheet-effect/index.html">How to play a sprite sheet effect (flipbook) in Unity</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>
