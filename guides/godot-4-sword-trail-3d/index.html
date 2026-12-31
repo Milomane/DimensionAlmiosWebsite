@@ -77,6 +77,8 @@ func _follow() -&gt; void:
             _length += from.distance_to(path[i].origin)
         from = path[i].origin
     _length *= pow(0.02, delta / fade_time)
+    if not emitting:   # empty it to the end, or a sliver hangs in the air after the swing
+        _length = maxf(_length - 0.5 * delta / fade_time, 0.0)
     max_length = maxf(_length, 0.001)
     # with physics interpolation, a visible node reads the same place at every step, and a hidden
     # one is drawn from another place: hide it for the steps, then say where it is drawn
