@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to make a 3D sword trail in Godot 4.8 with Trail3D | Dimension Almios docs</title><meta name="description" content="Godot 4.8 has a node for this, Trail3D: it sweeps a ribbon behind whatever it is attached to. Place it on the blade and you have a trail with no code."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-sword-trail-3d/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to make a 3D sword trail in Godot 4.8 with Trail3D | Dimension Almios docs"><meta property="og:description" content="Godot 4.8 has a node for this, Trail3D: it sweeps a ribbon behind whatever it is attached to. Place it on the blade and you have a trail with no code."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to make a 3D sword trail in Godot 4.8 with Trail3D</h1>
+<p>Godot 4.8 has a node for this, Trail3D: it sweeps a ribbon behind whatever it is attached to. Place it on the blade and you have a trail with no code. The one thing it does not do by itself is a round arc on a fast swing, and a short script fixes that.</p>
+<p><img alt="A knight swings a sword, a round blue trail follows the blade" src="trail.jpg" width="960" height="540" style="max-width:100%;height:auto"></p>
+<h2>Set the node up</h2>
+<ol>
+<li>Add a Trail3D as a child of the sword. If the sword is part of a skinned character, add a BoneAttachment3D under the Skeleton3D, choose the bone that moves the sword, and put the Trail3D under it. (An imported character shows its Skeleton3D after a right click, Editable Children.)</li>
+<li>Set Mesh Alignment to Local. The default is Billboard, a ribbon that turns to the camera: right for a projectile, wrong for a blade. On Local, the width runs along the node's X axis: move the Trail3D to the middle of the blade and turn it so that its red arrow points along the blade, towards the tip.</li>
+<li>Width: the length of the blade, in metres. The scale of the parents does not change it.</li>
+<li>Lifetime: 0.2 is a good start for an attack. It is how long a section stays, in seconds.</li>
+<li>Min Section Length: 0.05, so that a slow move still bends.</li>
+<li>Color Gradient: from opaque white at the left (the sword) to transparent at the right (the tail).</li>
+</ol>
+<p>Play the attack: the trail is there. Switch <code>emitting</code> off between two attacks, or the sword leaves a ribbon when the character just walks.</p>
+<h2>Why a fast swing gives straight planks</h2>
+<p>Trail3D adds at most one section a frame. In an attack of two or three frames the blade turns 30 to 60 degrees between two of them, and the ribbon joins the two places with a straight line.</p>
+<p><img alt="The same swing twice: straight planks on the left, a round arc on the right" src="compare.jpg" width="1082" height="600" style="max-width:100%;height:auto"></p>
+<p>A higher frame rate helps, a shorter Min Section Length does not: there is nothing to add between two frames. The way out is to walk the node through the places the blade passed, several times in one frame. In Limit Mode Length the trail takes a new section each time the node says that it moved, so a script can do it. Save it as <code>sword_trail_3d.gd</code> and put it on the Trail3D:</p>
+<pre><code class="language-gdscript">extends Trail3D
+# Put this script on a Trail3D that is a child of the sword (or of the BoneAttachment3D that
+# holds it), its red X arrow along the blade. The node adds one section a frame, so a fast
+# swing draws straight planks: this script cuts the move of each frame into small turns, and
+# the trail follows a round arc.
+
+## Seconds the tail takes to catch up with the sword.
+@export_range(0.05, 2.0) var fade_time := 0.3
+## Largest turn between two sections, in degrees.
+@export_range(1.0, 30.0) var turn := 5.0
+
+var _home: Transform3D   # where the node sits on the sword
+var _last: Transform3D
+var _length := 0.0
+var _fresh := true
+
+
+## Forgets the trail. Call it after a teleport, or a line joins the two places.
+func restart() -&gt; void:
+    clear()
+    _length = 0.0
+    _fresh = true
+
+
+func _enter_tree() -&gt; void:
+    limit_mode = LIMIT_MODE_MAX_LENGTH
+    mesh_alignment = MESH_ALIGNMENT_LOCAL
+    tiling_mode = TILING_MODE_STRETCH   # UV.x goes from 0 to 1 whatever the length
+    set_notify_transform(false)   # or the node adds its own straight section first
+    # this script places the node itself, also when physics interpolation is on
+    physics_interpolation_mode = PHYSICS_INTERPOLATION_MODE_OFF
+    _home = transform
+    top_level = true
+    _length = 0.0
+    _fresh = true
+    # just before the frame is drawn: after the animation, whatever node plays it
+    RenderingServer.frame_pre_draw.connect(_follow)
+
+
+func _exit_tree() -&gt; void:
+    RenderingServer.frame_pre_draw.disconnect(_follow)
+    top_level = false
+    transform = _home
+
+
+func _follow() -&gt; void:
+    var delta := get_process_delta_time() if can_process() else 0.0   # paused: the tail waits
+    var now := (get_parent() as Node3D).get_global_transform_interpolated()
+    if _fresh:
+        _last = now
+        _fresh = false
+    var angle := _last.basis.get_rotation_quaternion().angle_to(now.basis.get_rotation_quaternion())
+    var steps := clampi(ceili(rad_to_deg(angle) / turn), 1, 48)
+    var path: Array[Transform3D] = []
+    var from := (_last * _home).origin
+    for i in steps:
+        path.append(_last.interpolate_with(now, float(i + 1) / steps) * _home)
+        if emitting:
+            _length += from.distance_to(path[i].origin)
+        from = path[i].origin
+    _length *= pow(0.02, delta / fade_time)
+    max_length = maxf(_length, 0.001)
+    # with physics interpolation, a visible node reads the same place at every step, and a hidden
+    # one is drawn from another place: hide it for the steps, then say where it is drawn
+    var smooth := get_tree().physics_interpolation
+    var seen := visible
+    visible = seen and not smooth
+    for place in path:
+        global_transform = place
+        notification(NOTIFICATION_TRANSFORM_CHANGED)   # one section for each step
+    if smooth:
+        var drawn := get_global_transform_interpolated()
+        visible = seen
+        RenderingServer.instance_set_transform(get_instance(), drawn)
+    _last = now
+</code></pre>
+<ul>
+<li>The script turns the sword's parent from where it was to where it is, in steps of 5 degrees at most, and the trail gets a section at each step. A swing of 90 degrees in one frame becomes up to 18 sections, fewer on a short blade, where some steps are under Min Section Length.</li>
+<li>In this mode the trail has a length, not a lifetime, so the script also shortens it: <code>fade_time</code> is the time the tail takes to catch up with the blade.</li>
+<li>It works just before the frame is drawn, after the animation has moved the bones.</li>
+<li><code>emitting</code> works as before. After a teleport call <code>restart()</code>, or a line joins the two places (with the node alone, <code>clear()</code> does it).</li>
+<li>It sets Mesh Alignment, Tiling Mode and Limit Mode itself, and it works with physics interpolation on.</li>
+<li>Place the node on the blade in the editor: the script keeps that place, a move of the Trail3D while the game runs is not followed.</li>
+</ul>
+<h2>Give it a look</h2>
+<p>Set Material Mode to Custom and give it a ShaderMaterial. In the shader, <code>UV.x</code> runs along the trail and <code>UV.y</code> across the blade. With Tiling Mode on Stretch (the script sets it; without the script, set it yourself) <code>UV.x</code> goes from 0 at the sword to 1 at the tail. On Tile, the default, it counts metres. The color and the gradient of the node arrive in <code>COLOR</code>. A small example, a bright line at the tip over a soft body:</p>
+<pre><code class="language-gdshader">shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_add;
+
+uniform vec4 tint : source_color = vec4(0.2, 0.55, 1.0, 1.0);
+
+void fragment() {
+    float tail = 1.0 - UV.x;                  // 1 at the sword, 0 at the tail
+    float edge = exp(-UV.y * UV.y * 120.0);   // UV.y is 0 on the side of the red arrow
+    float body = (1.0 - UV.y) * 0.35;
+    ALBEDO = (tint.rgb * body + vec3(edge)) * COLOR.rgb;
+    ALPHA = tail * tail * COLOR.a;
+}
+</code></pre>
+<p>Two things to know:</p>
+<ul>
+<li><code>Material</code> is ignored until Material Mode is Custom, and from code the mode must be set first.</li>
+<li>With Mesh Alignment on Billboard, a custom shader has to widen the ribbon itself in <code>vertex()</code>, or nothing shows. The page of the Trail3D class in the Godot documentation has that code, under <code>material</code>; on 4.8 it drew the ribbon for us only without the render mode <code>skip_vertex_transform</code>.</li>
+</ul>
+<p>On Godot 4.7 and older there is no Trail3D. For a blade, the ribbon is built by hand with an ImmediateMesh or an ArrayMesh, two points per frame. For a projectile, GPUParticles3D has trails (a RibbonTrailMesh as the draw pass).</p>
+<p>For a 2D game, see <a href="../godot-4-sword-trail-2d/">How to make a sword or projectile trail in 2D in Godot 4</a>.</p>
+<h2>With Status Effects 3D</h2>
+<p>The knight in the pictures comes from the demo of Status Effects 3D by Dimension Almios: burn, freeze, poison, stun and other states that a hit leaves on a 3D character, each one a line of code, on any skinned mesh.</p>
+<p class="pack"><a href="https://dimensionalmios.itch.io/almios-status-effects-3d"><img src="almios-status-effects-3d.jpg" width="630" height="500" loading="lazy" alt="Status Effects 3D"></a></p><p><a class="btn" href="https://dimensionalmios.itch.io/almios-status-effects-3d">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-status-effects-3d/">Full documentation of the pack</a></p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to make a 3D sword trail in Godot 4.8 with Trail3D", "description": "Godot 4.8 has a node for this, Trail3D: it sweeps a ribbon behind whatever it is attached to. Place it on the blade and you have a trail with no code.", "url": "https://dimensionalmios.com/guides/godot-4-sword-trail-3d/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-attack-warning-zone/index.html">How to show where an attack will land in Godot 4 (telegraph zones)</a></li><li><a href="../godot-4-background-loading-screen/index.html">How to load a scene in the background with a loading bar in Godot 4</a></li><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-heat-haze-shader/index.html">How to make a heat haze shader in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-status-effect-start-loop-end/index.html">How to show a status effect on a character in Godot 4 (burn, freeze, stun)</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li><li><a href="../godot-4-ui-sounds-every-button/index.html">How to play a sound on every button in Godot 4</a></li><li><a href="../godot-4-use-a-gif/index.html">How to use a GIF in Godot 4</a></li></ul><h2>Guides for other engines</h2><ul><li><a href="../gamemaker-import-sprite-sheet-effect/index.html">How to import a sprite sheet effect in GameMaker</a></li><li><a href="../javascript-canvas-sprite-sheet-animation/index.html">How to play a sprite sheet animation in JavaScript (canvas)</a></li><li><a href="../rpg-maker-mz-sprite-sheet-animation/index.html">How to use a sprite sheet animation in RPG Maker MZ</a></li><li><a href="../unity-play-sprite-sheet-effect/index.html">How to play a sprite sheet effect (flipbook) in Unity</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>
