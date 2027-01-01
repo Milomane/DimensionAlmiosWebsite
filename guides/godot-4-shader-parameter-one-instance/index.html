@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to change a shader parameter on one instance only in Godot 4 | Dimension Almios docs</title><meta name="description" content="You hit one enemy and all of them flash. You dissolve one crate and the whole row disappears. The shader is right: the nodes share one material."><link rel="canonical" href="https://dimensionalmios.com/guides/godot-4-shader-parameter-one-instance/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to change a shader parameter on one instance only in Godot 4 | Dimension Almios docs"><meta property="og:description" content="You hit one enemy and all of them flash. You dissolve one crate and the whole row disappears. The shader is right: the nodes share one material."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to change a shader parameter on one instance only in Godot 4</h1>
+<p>You hit one enemy and all of them flash. You dissolve one crate and the whole row disappears. The shader is right: the nodes share one material. A material is a resource, and every node that uses it points to the same object, so <code>set_shader_parameter()</code> changes it for all of them.</p>
+<p>There are three ways out. Which one fits depends on how the nodes were made and on your Godot version.</p>
+<h2>1. One material per node, from code</h2>
+<p>This works in every version of Godot 4 and whatever made the nodes (a scene, <code>duplicate()</code>, a loop):</p>
+<pre><code class="language-gdscript">extends Sprite2D
+
+func _ready() -&gt; void:
+    material = material.duplicate()
+
+func flash(value: float) -&gt; void:
+    (material as ShaderMaterial).set_shader_parameter(&quot;flash&quot;, value)
+</code></pre>
+<p>The copy keeps the same shader and the same textures: only the values are its own.</p>
+<p>To flash the enemy when it is hit, call it and let a tween bring the value back:</p>
+<pre><code class="language-gdscript">func hit() -&gt; void:
+    create_tween().tween_method(flash, 1.0, 0.0, 0.2)
+</code></pre>
+<p>If your hit code sits on the root of the enemy and the script above on its sprite, call it from there: <code>$Sprite2D.hit()</code>.</p>
+<p><code>material</code> is the property of 2D nodes. In 3D, a MeshInstance3D has no <code>material</code>: copy its <code>material_override</code>, or the material of the surface (<code>get_active_material(0)</code>, then <code>set_surface_override_material(0, copy)</code>).</p>
+<p><code>duplicate()</code> on a node does not do this for you. The copy of a sprite still points to the material of the original, so after <code>var enemy_2 := enemy.duplicate()</code> both flash together until one of them gets its own material.</p>
+<h2>2. Local to Scene, in the editor</h2>
+<p>Select the material in the Inspector, open its <strong>Resource</strong> section and turn on <strong>Local to Scene</strong>. Each instance of the scene then receives its own copy when <code>instantiate()</code> creates it, or when the level that holds it loads, without a line of code. A <code>duplicate()</code> of an instance does not: it shares the material of the original.</p>
+<p>Its limit is in its name: the copy is made once per scene instance, not once per node. We checked it with a scene of two sprites on one Local to Scene material, placed twice in a level. Changing the first sprite also changed the second sprite of the same instance, and left the other instance alone. That is what you want for a character made of several parts, and not what you want for a row of crates placed in one scene.</p>
+<h2>3. An instance uniform (Godot 4.4 and newer in 2D)</h2>
+<p>Here the nodes go on sharing one material, and each node holds its own value:</p>
+<pre><code class="language-glsl">shader_type canvas_item;
+
+instance uniform float flash : hint_range(0.0, 1.0) = 0.0;
+
+void fragment() {
+    COLOR.rgb = mix(COLOR.rgb, vec3(1.0), flash);
+}
+</code></pre>
+<p>The value is set on the node, not on the material:</p>
+<pre><code class="language-gdscript">extends Sprite2D
+
+func flash(value: float) -&gt; void:
+    set_instance_shader_parameter(&quot;flash&quot;, value)
+</code></pre>
+<p>Things to know before you choose it:</p>
+<ul>
+<li>In 2D it needs Godot 4.4. On 4.3 the same shader does not compile in a <code>canvas_item</code>. In 3D (<code>spatial</code> shaders, the value set on a GeometryInstance3D) it is older: 4.3 has it in Forward+ and Mobile, but not in Compatibility, where it also came with 4.4.</li>
+<li>A shader takes 16 of them at most. The 17th stops it from compiling.</li>
+<li>Numbers, vectors and colours only: a texture, an array or a matrix cannot be an instance uniform.</li>
+</ul>
+<p>With the first way or this one, a node copied with <code>duplicate()</code> in the middle of a flash starts white. Call <code>flash(0.0)</code> on the copy.</p>
+<h2>Does it matter for speed?</h2>
+<p>With a few dozen nodes, it should not. The difference is in the draw calls: in 2D, sprites that follow each other with the same material and the same texture are drawn together, sprites with a material each are not. We measured 400 sprites with one texture, all changing their value in every frame, on Godot 4.7:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Draw calls</th>
+<th>CPU time to draw, Compatibility</th>
+<th>CPU time to draw, Forward+</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a material each</td>
+<td>400</td>
+<td>0.67 ms</td>
+<td>0.20 ms</td>
+</tr>
+<tr>
+<td>one material, instance uniform</td>
+<td>1</td>
+<td>0.09 ms</td>
+<td>0.08 ms</td>
+</tr>
+</tbody>
+</table>
+<p>These are times on a desktop computer. We did not measure a phone, where the processor is slower. Four different textures in turn bring the 400 draw calls back, so the gain is for many copies of one sprite, or sprites that share an atlas.</p>
+<h2>Which one to take</h2>
+<ul>
+<li>A character scene with its own flash or dissolve: Local to Scene.</li>
+<li>Nodes made with <code>duplicate()</code>, or several nodes of one scene: a material each, from code.</li>
+<li>Hundreds of nodes with the same texture, and no need for 4.3: an instance uniform.</li>
+</ul>
+<h2>With 2D FX Essentials (free)</h2>
+<p>2D FX Essentials by Dimension Almios is a free pack of nine sprite shaders for Godot 4.3 and newer: hit flash, outline, dissolve, shine, grayscale, tint, pixelate, wind and silhouette. Each one goes in the material of a sprite. The first two ways above work with them as they are. For the third, write <code>instance</code> in front of the uniform in the shader.</p>
+<p class="pack"><a href="https://dimensionalmios.itch.io/almios-2d-fx-essentials"><img src="almios-2d-fx-essentials.jpg" width="630" height="500" loading="lazy" alt="2D FX Essentials - Shader Pack for Godot 4"></a></p><p><a class="btn" href="https://dimensionalmios.itch.io/almios-2d-fx-essentials">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-2d-fx-essentials/">Full documentation of the pack</a></p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to change a shader parameter on one instance only in Godot 4", "description": "You hit one enemy and all of them flash. You dissolve one crate and the whole row disappears. The shader is right: the nodes share one material.", "url": "https://dimensionalmios.com/guides/godot-4-shader-parameter-one-instance/", "inLanguage": "en", "about": "Godot 4", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>More Godot 4 guides</h2><ul><li><a href="../godot-4-attack-warning-zone/index.html">How to show where an attack will land in Godot 4 (telegraph zones)</a></li><li><a href="../godot-4-background-loading-screen/index.html">How to load a scene in the background with a loading bar in Godot 4</a></li><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-duplicate-child-node-disappeared/index.html">Godot 4.8: &quot;Child node disappeared while duplicating&quot;, and a copy without its scripts</a></li><li><a href="../godot-4-grappling-hook-2d/index.html">How to make a grappling hook in 2D in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-heat-haze-shader/index.html">How to make a heat haze shader in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-status-effect-start-loop-end/index.html">How to show a status effect on a character in Godot 4 (burn, freeze, stun)</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-sword-trail-3d/index.html">How to make a 3D sword trail in Godot 4.8 with Trail3D</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li><li><a href="../godot-4-ui-sounds-every-button/index.html">How to play a sound on every button in Godot 4</a></li><li><a href="../godot-4-use-a-gif/index.html">How to use a GIF in Godot 4</a></li><li><a href="../godot-4-web-export-get-rendering-device/index.html">Godot 4.8 web export: &quot;Static function get_rendering_device() not found in base GDScriptNativeClass&quot;</a></li></ul><h2>Guides for other engines</h2><ul><li><a href="../gamemaker-import-sprite-sheet-effect/index.html">How to import a sprite sheet effect in GameMaker</a></li><li><a href="../javascript-canvas-sprite-sheet-animation/index.html">How to play a sprite sheet animation in JavaScript (canvas)</a></li><li><a href="../rpg-maker-mz-sprite-sheet-animation/index.html">How to use a sprite sheet animation in RPG Maker MZ</a></li><li><a href="../unity-play-sprite-sheet-effect/index.html">How to play a sprite sheet effect (flipbook) in Unity</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>
