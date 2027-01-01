@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>How to play sprite sheet effects in Phaser 4 (and Phaser 3) | Dimension Almios docs</title><meta name="description" content="Load the sheet with load.spritesheet(), make one animation from its frames, then add a sprite each time something is hit and destroy it on animationcomplete."><link rel="canonical" href="https://dimensionalmios.com/guides/phaser-sprite-sheet-effects/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="How to play sprite sheet effects in Phaser 4 (and Phaser 3) | Dimension Almios docs"><meta property="og:description" content="Load the sheet with load.spritesheet(), make one animation from its frames, then add a sprite each time something is hit and destroy it on animationcomplete."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>How to play sprite sheet effects in Phaser 4 (and Phaser 3)</h1>
+<p>Load the sheet with <code>load.spritesheet()</code>, make one animation from its frames, then add a sprite each time something is hit and destroy it on <code>animationcomplete</code>. The example plays a sheet of 6 columns and 6 rows, 256 px a frame, at 24 frames a second.</p>
+<pre><code class="language-html">&lt;!DOCTYPE html&gt;
+&lt;script src=&quot;https://cdn.jsdelivr.net/npm/phaser@4.3.0/dist/phaser.min.js&quot;&gt;&lt;/script&gt;
+&lt;script&gt;
+class Game extends Phaser.Scene {
+  preload() {
+    this.load.spritesheet(&quot;spark&quot;, &quot;hit_spark_fire.png&quot;, { frameWidth: 256, frameHeight: 256 });
+  }
+
+  create() {
+    this.anims.create({
+      key: &quot;spark&quot;,
+      frames: this.anims.generateFrameNumbers(&quot;spark&quot;),
+      frameRate: 24
+    });
+    this.input.on(&quot;pointerdown&quot;, (pointer) =&gt; this.playOnce(&quot;spark&quot;, pointer.x, pointer.y));
+  }
+
+  playOnce(key, x, y) {
+    const fx = this.add.sprite(x, y, key).play(key);
+    fx.once(&quot;animationcomplete&quot;, () =&gt; fx.destroy());
+    return fx;
+  }
+}
+
+new Phaser.Game({ width: 640, height: 360, backgroundColor: &quot;#2a2140&quot;, scene: Game });
+&lt;/script&gt;
+</code></pre>
+<p>Save it next to the sheet and open it through a local web server (<code>npx serve</code>, or <code>python3 -m http.server</code>): browsers do not let a page opened from the disk load its files. Each click plays the effect once. The same page runs in Phaser 3.90.</p>
+<p><a href="https://dimensionalmios.github.io/phaser-fight/">Play a small fight made this way</a>: a knight and a golem, where every slash, spark, puff and coin is a sprite sheet. Its source is two short files you can read, <code>effects.js</code> and <code>fight.js</code>.</p>
+<p>Notes from using this in practice:</p>
+<ul>
+<li><code>generateFrameNumbers("spark")</code> takes every cell of the sheet. When the last cells are empty, give the last frame: <code>{ start: 0, end: 30 }</code>. Frames count from 0, so this one plays 31.</li>
+<li><code>pointer.x</code> and <code>pointer.y</code> are places on the screen. Once the camera scrolls, use <code>pointer.worldX</code> and <code>pointer.worldY</code>.</li>
+<li>Animations belong to the game, not to the scene. Create them once: a second scene that creates the same key only gets a warning in the console, so test <code>this.anims.exists(key)</code> first.</li>
+<li><code>fx.anims.timeScale = 1.5</code> plays one sprite faster, without a second animation.</li>
+<li>Give a round effect a random angle, <code>fx.setAngle(Phaser.Math.Between(0, 359))</code>: ten hits in a row stop looking like the same picture.</li>
+</ul>
+<h2>Loops: start, keep, fade</h2>
+<p>An effect that stays, like a flame on a torch, is the same animation with <code>repeat: -1</code>. It never sends <code>animationcomplete</code>, so keep the sprite and end it yourself. Fade it, a loop cut in one frame looks like a bug:</p>
+<pre><code class="language-js">const flame = this.add.sprite(320, 200, &quot;flame&quot;).play(&quot;flame&quot;);
+
+// later
+this.tweens.add({ targets: flame, alpha: 0, duration: 250, onComplete: () =&gt; flame.destroy() });
+</code></pre>
+<h2>Many effects at once: a pool</h2>
+<p>Creating and destroying a sprite per hit is fine for a few hits a second. For a bullet hell, use the finished sprites again:</p>
+<pre><code class="language-js">// create()
+this.pool = this.add.group({
+  createCallback: (fx) =&gt; fx.on(&quot;animationcomplete&quot;, () =&gt; this.pool.killAndHide(fx))
+});
+
+playPooled(key, x, y) {
+  const fx = this.pool.get(x, y, key);        // a finished sprite, or a new one
+  fx.setActive(true).setVisible(true);
+  fx.setAlpha(1).setScale(1).setAngle(0).setFlipX(false).setDepth(10);
+  fx.anims.timeScale = 1;
+  return fx.play(key);
+}
+</code></pre>
+<p>A sprite that comes back from the pool keeps everything you changed on it: scale, angle, alpha, flip, tint, depth, <code>anims.timeScale</code>. Set again each one your game touches, as above. The listener is added once, when the sprite is made.</p>
+<h2>Make the hit land</h2>
+<p>The effect alone is half of a hit. This is a strike of the fight above, simplified:</p>
+<pre><code class="language-js">// golem: any sprite of yours
+this.playOnce(&quot;slash&quot;, x, y);
+this.playOnce(&quot;spark&quot;, x, y);
+golem.setTint(0xffffff).setTintMode(Phaser.TintModes.FILL);   // a white flash
+this.cameras.main.shake(110, 0.006);
+this.tweens.timeScale = 0.02;                                 // tweens almost stop, sprite animations go on
+this.time.delayedCall(70, () =&gt; {
+  this.tweens.timeScale = 1;
+  golem.clearTint();
+});
+</code></pre>
+<p><code>tweens.timeScale</code> holds what your tweens move. Bodies moved by Arcade Physics need <code>this.physics.pause()</code> and <code>resume()</code> around the same delay.</p>
+<p>The white flash is where Phaser 4 differs: <code>setTintFill()</code> no longer works (it only logs an error), and <code>setTint()</code> with <code>setTintMode(Phaser.TintModes.FILL)</code> takes its place. In Phaser 3, write <code>golem.setTintFill(0xffffff)</code>. Tints need the WebGL renderer, the one Phaser picks by default.</p>
+<h2>Smooth effects in a pixel art game</h2>
+<p>With <code>pixelArt: true</code>, every texture is drawn with hard pixels, and a painted or cartoon effect gets jagged when it is scaled. Set the filter of that one texture back, in <code>create()</code>:</p>
+<pre><code class="language-js">this.textures.get(&quot;spark&quot;).setFilter(Phaser.Textures.FilterMode.LINEAR);
+</code></pre>
+<h2>Free sheets to try it with</h2>
+<p>Cartoon VFX Flipbooks Lite by Dimension Almios has 6 effects (hit spark, smoke puff, shockwave, fire, sparkles, energy ball) as 36 frame sheets in a 6 x 6 grid, free for commercial games too. It has a <code>phaser</code> folder with a small module that loads every sheet and names its animations.</p>
+<p class="pack"><a href="https://dimensionalmios.itch.io/almios-free-vfx-flipbooks-lite"><img src="almios-free-vfx-flipbooks-lite.jpg" width="630" height="500" loading="lazy" alt="Cartoon VFX Flipbooks Lite (free), by Dimension Almios"></a></p><p><a class="btn" href="https://dimensionalmios.itch.io/almios-free-vfx-flipbooks-lite">See it on itch.io</a></p><p><a href="https://dimensionalmios.github.io/almios-free-vfx-flipbooks-lite/">Full documentation of the pack</a></p>
+<p>The slashes and the coins of the fight are in two other free packs, Sword Slash VFX Flipbooks and Reward VFX Flipbooks Lite.</p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How to play sprite sheet effects in Phaser 4 (and Phaser 3)", "description": "Load the sheet with load.spritesheet(), make one animation from its frames, then add a sprite each time something is hit and destroy it on animationcomplete.", "url": "https://dimensionalmios.com/guides/phaser-sprite-sheet-effects/", "inLanguage": "en", "about": "Game development", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>Guides for other engines</h2><ul><li><a href="../gamemaker-import-sprite-sheet-effect/index.html">How to import a sprite sheet effect in GameMaker</a></li><li><a href="../javascript-canvas-sprite-sheet-animation/index.html">How to play a sprite sheet animation in JavaScript (canvas)</a></li><li><a href="../rpg-maker-mz-sprite-sheet-animation/index.html">How to use a sprite sheet animation in RPG Maker MZ</a></li><li><a href="../unity-play-sprite-sheet-effect/index.html">How to play a sprite sheet effect (flipbook) in Unity</a></li></ul><h2>Godot 4 guides</h2><ul><li><a href="../godot-4-attack-warning-zone/index.html">How to show where an attack will land in Godot 4 (telegraph zones)</a></li><li><a href="../godot-4-background-loading-screen/index.html">How to load a scene in the background with a loading bar in Godot 4</a></li><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-duplicate-child-node-disappeared/index.html">Godot 4.8: &quot;Child node disappeared while duplicating&quot;, and a copy without its scripts</a></li><li><a href="../godot-4-grappling-hook-2d/index.html">How to make a grappling hook in 2D in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-heat-haze-shader/index.html">How to make a heat haze shader in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-shader-parameter-one-instance/index.html">How to change a shader parameter on one instance only in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-status-effect-start-loop-end/index.html">How to show a status effect on a character in Godot 4 (burn, freeze, stun)</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-sword-trail-3d/index.html">How to make a 3D sword trail in Godot 4.8 with Trail3D</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li><li><a href="../godot-4-ui-sounds-every-button/index.html">How to play a sound on every button in Godot 4</a></li><li><a href="../godot-4-use-a-gif/index.html">How to use a GIF in Godot 4</a></li><li><a href="../godot-4-web-export-get-rendering-device/index.html">Godot 4.8 web export: &quot;Static function get_rendering_device() not found in base GDScriptNativeClass&quot;</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>
