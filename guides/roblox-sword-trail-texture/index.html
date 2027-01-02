@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Roblox sword trail: Trail, attachments, texture and script (and beam textures) | Dimension Almios docs</title><meta name="description" content="A Trail fills the space between two attachments while they move."><link rel="canonical" href="https://dimensionalmios.com/guides/roblox-sword-trail-texture/"><link rel="stylesheet" href="../style.css"><meta property="og:title" content="Roblox sword trail: Trail, attachments, texture and script (and beam textures) | Dimension Almios docs"><meta property="og:description" content="A Trail fills the space between two attachments while they move."></head><body><header class="top"><div><a class="brand" href="https://dimensionalmios.github.io/">Dimension Almios</a><span>Documentation of our Godot 4 packs and sprite sheets</span></div></header><main><h1>Roblox sword trail: Trail, attachments, texture and script (and beam textures)</h1>
+<p>A <code>Trail</code> fills the space between two attachments while they move. Put one attachment at the hilt and one at the tip of the blade, turn the trail on for the length of the swing, and give it a texture to replace the plain band. This <code>LocalScript</code> goes in the Tool, next to its Handle:</p>
+<pre><code class="language-lua">local tool = script.Parent
+local blade = tool:WaitForChild(&quot;Handle&quot;)
+
+local hilt = Instance.new(&quot;Attachment&quot;)
+hilt.Position = Vector3.new(0, 0, 0) -- the middle of the Handle: move it to where your blade begins
+hilt.Parent = blade
+
+local tip = Instance.new(&quot;Attachment&quot;)
+tip.Position = Vector3.new(0, blade.Size.Y / 2, 0) -- the end of the Handle: move it to the point of your blade
+tip.Parent = blade
+
+local trail = Instance.new(&quot;Trail&quot;)
+trail.Attachment0 = tip
+trail.Attachment1 = hilt
+trail.Texture = &quot;rbxassetid://0&quot; -- the id of your texture
+trail.TextureMode = Enum.TextureMode.Stretch -- one picture over the whole trail
+trail.TextureLength = 1
+trail.Lifetime = 0.2 -- seconds
+trail.Transparency = NumberSequence.new(0, 1) -- fades out with age
+trail.LightInfluence = 0 -- the same colours at night
+trail.Enabled = false
+trail.Parent = blade
+
+local swing = 0
+
+tool.Activated:Connect(function()
+    swing = swing + 1
+    local mine = swing
+    trail:Clear() -- nothing left of the swing before
+    trail.Enabled = true
+    task.wait(0.35) -- as long as your swing animation
+    if mine == swing then -- no newer swing has started
+        trail.Enabled = false
+    end
+end)
+</code></pre>
+<p><img alt="A flat trail texture of 1024 x 256 pixels, and the same texture bent along a sword swing in eight colours" src="trail_texture_flat_and_swing.png" width="960" height="540" style="max-width:100%;height:auto"></p>
+<p>Your blade may point along another side of the part: use <code>blade.Size.X</code> or <code>blade.Size.Z</code> in the matching place of the <code>Vector3</code>, with a minus sign if it points the other way. To see the attachments while you place them, turn on <strong>Show Constraint Details</strong> in the View menu.</p>
+<p>The events of a Tool fire on the device of the player who holds it, and what a <code>LocalScript</code> creates is seen by that player alone. In a multiplayer game, let a <code>Script</code> in the Tool create the trail with the same lines, and have the <code>LocalScript</code> send a <code>RemoteEvent</code> at each swing: the <code>Script</code> then turns <code>Enabled</code> on and off.</p>
+<h2>The settings that matter</h2>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>For a sword</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Lifetime</code></td>
+<td>0.1 to 0.3</td>
+<td>the default is 2 seconds: the arc hangs in the air long after the swing</td>
+</tr>
+<tr>
+<td><code>TextureMode</code></td>
+<td><code>Stretch</code></td>
+<td>the texture is laid once from the blade to the end of the trail</td>
+</tr>
+<tr>
+<td><code>TextureLength</code></td>
+<td>1</td>
+<td>with <code>Stretch</code>, how many times the texture repeats</td>
+</tr>
+<tr>
+<td><code>WidthScale</code></td>
+<td><code>NumberSequence.new(1, 0.3)</code></td>
+<td>the trail gets thinner with age, centred between the attachments</td>
+</tr>
+<tr>
+<td><code>FaceCamera</code></td>
+<td>false</td>
+<td>the trail stays in the plane of the swing</td>
+</tr>
+<tr>
+<td><code>LightEmission</code></td>
+<td>0 for a drawn trail, 1 for a glow</td>
+<td>1 adds the colours to what is behind, and dark lines disappear</td>
+</tr>
+<tr>
+<td><code>Color</code></td>
+<td>white</td>
+<td>it tints the texture, so only white keeps its own colours</td>
+</tr>
+</tbody>
+</table>
+<p>The trail is a flat sheet: seen exactly from its edge it is a thin line. <code>FaceCamera</code> avoids that, but the trail then leaves the plane of the swing. For a sword, a swing that is never fully in line with the camera looks better.</p>
+<h2>The texture looks upside down or back to front</h2>
+<p>When the bright edge runs along the hilt and not along the tip, try swapping <code>Attachment0</code> and <code>Attachment1</code>. If the texture fades on the side of the blade and not at the end of the trail, turn the picture round (mirror it left to right) in an image editor.</p>
+<h2>What a trail texture needs</h2>
+<ul>
+<li>A wide picture: 1024 x 256 is enough.</li>
+<li>It fades out towards the old end of the trail. That end is where a hard cut shows.</li>
+<li>No hard line on the blade side, or it shows as a second blade.</li>
+<li>Clean transparent pixels: if the editor saves them as black, a dark line appears around the drawing.</li>
+</ul>
+<p>A white or grey texture takes any <code>Color</code>, so one upload can serve every weapon.</p>
+<h2>Textures for a Beam</h2>
+<p><img alt="Twelve beam textures that repeat without a seam: energy, lightning, helix, flame, smoke, chevrons, chain, runes, stars, waves, dashes, hearts" src="beam_textures.png" width="960" height="510" style="max-width:100%;height:auto"></p>
+<p>A <code>Beam</code> joins two attachments with a picture that repeats: lasers, chains, arrows on the ground, a healing link. Its texture must have no seam from right to left.</p>
+<pre><code class="language-lua">local beam = Instance.new(&quot;Beam&quot;)
+beam.Attachment0 = workspace.Tower.Muzzle -- two Attachments of your own
+beam.Attachment1 = workspace.Target.Centre
+beam.Texture = &quot;rbxassetid://0&quot;
+beam.TextureMode = Enum.TextureMode.Wrap
+beam.TextureLength = 8 -- studs for one picture: 4 times the width for a 1024 x 256 texture
+beam.TextureSpeed = 1 -- pictures a second, from Attachment0 to Attachment1; negative to reverse
+beam.Width0 = 2
+beam.Width1 = 2
+beam.FaceCamera = true
+beam.Parent = workspace.Tower
+</code></pre>
+<p>To turn the picture the other way (chevrons that point back at the player), swap the two attachments. The movement turns with it: change the sign of <code>TextureSpeed</code> to keep it.</p>
+<p>For a slash that is a drawing of its own, and not a trail behind the blade, use a <a href="https://dimensionalmios.github.io/guides/roblox-flipbook-texture-particle-emitter/">flipbook texture on a ParticleEmitter</a>.</p>
+<p>These settings follow the Roblox documentation as it stood on 2 January 2027 (<a href="https://create.roblox.com/docs/effects/trails">trails</a>, <a href="https://create.roblox.com/docs/effects/beams">beams</a>). We draw the textures and make them for several engines, we have not run these scripts in Roblox Studio ourselves. Not affiliated with Roblox Corporation.</p><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Roblox sword trail: Trail, attachments, texture and script (and beam textures)", "description": "A Trail fills the space between two attachments while they move.", "url": "https://dimensionalmios.com/guides/roblox-sword-trail-texture/", "inLanguage": "en", "about": "Game development", "author": {"@type": "Organization", "name": "Dimension Almios", "url": "https://dimensionalmios.itch.io"}}</script><h2>Guides for other engines</h2><ul><li><a href="../gamemaker-import-sprite-sheet-effect/index.html">How to import a sprite sheet effect in GameMaker</a></li><li><a href="../javascript-canvas-sprite-sheet-animation/index.html">How to play a sprite sheet animation in JavaScript (canvas)</a></li><li><a href="../phaser-sprite-sheet-effects/index.html">How to play sprite sheet effects in Phaser 4 (and Phaser 3)</a></li><li><a href="../roblox-flipbook-texture-particle-emitter/index.html">Roblox flipbook texture: how to animate a ParticleEmitter (sizes, settings, GIF to flipbook)</a></li><li><a href="../rpg-maker-mz-sprite-sheet-animation/index.html">How to use a sprite sheet animation in RPG Maker MZ</a></li><li><a href="../unity-play-sprite-sheet-effect/index.html">How to play a sprite sheet effect (flipbook) in Unity</a></li></ul><h2>Godot 4 guides</h2><ul><li><a href="../godot-4-attack-warning-zone/index.html">How to show where an attack will land in Godot 4 (telegraph zones)</a></li><li><a href="../godot-4-background-loading-screen/index.html">How to load a scene in the background with a loading bar in Godot 4</a></li><li><a href="../godot-4-camera-recoil/index.html">How to add camera recoil (a kick) in Godot 4</a></li><li><a href="../godot-4-chain-lightning-2d/index.html">How to make a lightning bolt and chain lightning in 2D in Godot 4</a></li><li><a href="../godot-4-crt-vhs-effect/index.html">How to make a CRT or VHS screen effect in Godot 4</a></li><li><a href="../godot-4-custom-bbcode-text-effect/index.html">How to write a custom BBCode text effect in Godot 4</a></li><li><a href="../godot-4-damage-numbers/index.html">How to show floating damage numbers in Godot 4</a></li><li><a href="../godot-4-dash-afterimage/index.html">How to make a dash afterimage (ghost trail) in Godot 4</a></li><li><a href="../godot-4-day-night-cycle-2d/index.html">How to make a 2D day and night cycle in Godot 4</a></li><li><a href="../godot-4-duplicate-child-node-disappeared/index.html">Godot 4.8: &quot;Child node disappeared while duplicating&quot;, and a copy without its scripts</a></li><li><a href="../godot-4-grappling-hook-2d/index.html">How to make a grappling hook in 2D in Godot 4</a></li><li><a href="../godot-4-ground-marks-2d/index.html">How to leave marks on the ground in Godot 4 (blood, scorch, footprints)</a></li><li><a href="../godot-4-health-bar-damage-trail/index.html">How to make a health bar with a delayed damage trail in Godot 4</a></li><li><a href="../godot-4-heat-haze-shader/index.html">How to make a heat haze shader in Godot 4</a></li><li><a href="../godot-4-hit-flash-shader/index.html">How to flash a sprite white when it is hit in Godot 4</a></li><li><a href="../godot-4-hitstop/index.html">How to add hitstop (freeze frame) on hit in Godot 4</a></li><li><a href="../godot-4-magic-circle/index.html">How to draw a magic circle under a character in Godot 4</a></li><li><a href="../godot-4-rope-verlet-2d/index.html">How to make a 2D rope in Godot 4 with Verlet integration</a></li><li><a href="../godot-4-scene-transition/index.html">How to make a 2D screen transition between scenes in Godot 4</a></li><li><a href="../godot-4-screen-shake/index.html">How to add screen shake to a Camera2D in Godot 4</a></li><li><a href="../godot-4-shader-parameter-one-instance/index.html">How to change a shader parameter on one instance only in Godot 4</a></li><li><a href="../godot-4-slow-motion/index.html">How to do slow motion in Godot 4 and ease back to normal</a></li><li><a href="../godot-4-sprite-outline-shader/index.html">How to add an outline to a sprite in Godot 4</a></li><li><a href="../godot-4-sprite-sheet-flipbook/index.html">How to play a sprite sheet flipbook effect in Godot 4</a></li><li><a href="../godot-4-squash-and-stretch/index.html">How to add squash and stretch in Godot 4</a></li><li><a href="../godot-4-status-effect-start-loop-end/index.html">How to show a status effect on a character in Godot 4 (burn, freeze, stun)</a></li><li><a href="../godot-4-sword-trail-2d/index.html">How to make a sword or projectile trail in 2D in Godot 4</a></li><li><a href="../godot-4-sword-trail-3d/index.html">How to make a 3D sword trail in Godot 4.8 with Trail3D</a></li><li><a href="../godot-4-typewriter-text/index.html">How to make a typewriter text effect in Godot 4</a></li><li><a href="../godot-4-ui-sounds-every-button/index.html">How to play a sound on every button in Godot 4</a></li><li><a href="../godot-4-use-a-gif/index.html">How to use a GIF in Godot 4</a></li><li><a href="../godot-4-web-export-get-rendering-device/index.html">Godot 4.8 web export: &quot;Static function get_rendering_device() not found in base GDScriptNativeClass&quot;</a></li></ul></main><footer><div>Dimension Almios. Every pack is on <a href="https://dimensionalmios.itch.io">dimensionalmios.itch.io</a>, each with a demo that plays in the browser.</div></footer></body></html>
